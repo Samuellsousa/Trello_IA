@@ -8,6 +8,7 @@ export interface IBoardRepository {
   listBoards(): Promise<Board[]>;
   listProjectsSummary(): Promise<ProjectSummary[]>;
   createBoard(dto: CreateBoardDTO): Promise<Board>;
+  deleteBoard(boardId: string): Promise<boolean>;
   createCard(dto: CreateCardDTO): Promise<Card>;
   updateCard(cardId: string, partial: Partial<Card>): Promise<Card>;
   deleteCard(cardId: string): Promise<boolean>;

@@ -325,6 +325,34 @@ export class JsonFileStore implements IBoardRepository, IDocumentRepository {
     return newBoard;
   }
 
+  async deleteBoard(boardId: string): Promise<boolean> {
+    this.ensureFreshData();
+    const boardIndex = this.data.boards.findIndex((b) => b.id === boardId);
+    if (boardIndex === -1) return false;
+
+    // Remover o quadro
+    this.data.boards.splice(boardIndex, 1);
+
+    // Identificar colunas do quadro para remover seus cards
+    const boardColIds = new Set(
+      this.data.columns.filter((col) => col.boardId === boardId).map((col) => col.id)
+    );
+
+    // Remover cards vinculados ao boardId ou às suas colunas
+    this.data.cards = this.data.cards.filter(
+      (card) => card.boardId !== boardId && !boardColIds.has(card.columnId)
+    );
+
+    // Remover colunas do quadro
+    this.data.columns = this.data.columns.filter((col) => col.boardId !== boardId);
+
+    // Remover documentos associados ao quadro
+    this.data.documents = this.data.documents.filter((doc) => doc.boardId !== boardId);
+
+    this.saveData();
+    return true;
+  }
+
   async getBoardAggregate(boardId: string): Promise<BoardAggregate | null> {
     this.ensureFreshData();
     const board = this.data.boards.find((b) => b.id === boardId);

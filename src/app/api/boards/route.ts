@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { listBoardsSummaryUseCase, createBoardUseCase } from '@/infrastructure/container';
+import { listBoardsSummaryUseCase, createBoardUseCase, deleteBoardUseCase } from '@/infrastructure/container';
 
 export async function GET() {
   try {
@@ -23,5 +23,32 @@ export async function POST(request: Request) {
     return NextResponse.json(board, { status: 201 });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Erro ao criar projeto' }, { status: 400 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    let boardId = searchParams.get('boardId');
+
+    if (!boardId) {
+      try {
+        const body = await request.json();
+        boardId = body.boardId;
+      } catch (_) {}
+    }
+
+    if (!boardId) {
+      return NextResponse.json({ error: 'Identificador do projeto é obrigatório' }, { status: 400 });
+    }
+
+    const success = await deleteBoardUseCase.execute(boardId);
+    if (!success) {
+      return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true, message: 'Projeto excluído com sucesso' });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message || 'Erro ao excluir projeto' }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   DndContext,
   DragOverlay,
@@ -13,7 +14,7 @@ import {
   DragOverEvent,
 } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
-import { Sparkles, Plus, Loader2, Filter, X } from 'lucide-react';
+import { Sparkles, Plus, Loader2, Filter, X, Trash2, AlertTriangle } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { BoardAggregate } from '@/core/domain/entities/board.entity';
 import { Card } from '@/core/domain/entities/card.entity';
@@ -40,6 +41,30 @@ export function BoardView({ initialBoard }: BoardViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [recentlyMovedCardId, setRecentlyMovedCardId] = useState<string | null>(null);
+  const router = useRouter();
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeletingProject, setIsDeletingProject] = useState(false);
+  const [deleteProjectError, setDeleteProjectError] = useState('');
+
+  const handleDeleteProject = async () => {
+    setIsDeletingProject(true);
+    setDeleteProjectError('');
+    try {
+      const res = await fetch(`/api/boards?boardId=${encodeURIComponent(board.id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Erro ao excluir o projeto');
+      }
+      router.push('/');
+      router.refresh();
+    } catch (err: any) {
+      setDeleteProjectError(err.message || 'Falha ao excluir o projeto');
+    } finally {
+      setIsDeletingProject(false);
+    }
+  };
 
   const sourceColumnIdRef = useRef<string | null>(null);
 
@@ -320,6 +345,7 @@ export function BoardView({ initialBoard }: BoardViewProps) {
         }}
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
+        onDeleteProject={() => setIsDeleteModalOpen(true)}
       />
 
       {/* Barra de Filtro de Categorias */}
@@ -438,6 +464,104 @@ export function BoardView({ initialBoard }: BoardViewProps) {
         columns={board.columns}
         onCardCreated={reloadBoard}
       />
+
+      {/* Modal Popup de Confirmação para Excluir Projeto */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-[#0c231b] border border-rose-200/80 dark:border-rose-900/60 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-scale-up">
+            {/* Header com Alerta */}
+            <div className="p-5 border-b border-[#f0dede] dark:border-[#2d1717] bg-rose-50/70 dark:bg-[#201010]/60 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-200 dark:border-rose-900/80 shadow-xs">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-rose-950 dark:text-rose-100">
+                    Excluir Projeto
+                  </h3>
+                  <p className="text-[11px] text-rose-700/80 dark:text-rose-300/70">
+                    Ação permanente e irreversível
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  if (!isDeletingProject) {
+                    setIsDeleteModalOpen(false);
+                    setDeleteProjectError('');
+                  }
+                }}
+                disabled={isDeletingProject}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Conteúdo Explicativo */}
+            <div className="p-6 space-y-4">
+              {deleteProjectError && (
+                <div className="p-3 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 text-xs border border-rose-300 dark:border-rose-900">
+                  {deleteProjectError}
+                </div>
+              )}
+
+              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                Tem certeza de que deseja excluir o projeto atual{' '}
+                <strong className="text-slate-900 dark:text-white font-bold underline decoration-rose-400 decoration-2">
+                  "{board.name}"
+                </strong>
+                ?
+              </p>
+
+              <div className="p-3.5 rounded-xl bg-[#fbf5f5] dark:bg-[#180e0e] border border-rose-200/70 dark:border-rose-900/50 space-y-2 text-xs">
+                <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-semibold text-[11px]">
+                  <span>O que será removido definitivamente:</span>
+                </div>
+                <ul className="text-[11px] text-slate-600 dark:text-slate-300 space-y-1 list-disc list-inside">
+                  <li>Todas as colunas e cartões deste quadro Kanban</li>
+                  <li>Todas as métricas analíticas e histórico</li>
+                  <li>Documentos .md vinculados a este projeto</li>
+                </ul>
+              </div>
+            </div>
+
+            {/* Ações */}
+            <div className="px-6 py-4 border-t border-[#dbe8e0] dark:border-[#153a2d] bg-[#f8faf9] dark:bg-[#091f17] flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDeleteModalOpen(false);
+                  setDeleteProjectError('');
+                }}
+                disabled={isDeletingProject}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#123025] rounded-xl transition-colors disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDeleteProject}
+                disabled={isDeletingProject}
+                className="flex items-center gap-2 bg-rose-600 hover:bg-rose-700 text-white px-5 py-2 rounded-xl text-xs font-semibold shadow-sm transition-all disabled:opacity-50 hover:scale-[1.02] active:scale-[0.98]"
+              >
+                {isDeletingProject ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Excluindo...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Sim, Excluir Projeto</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

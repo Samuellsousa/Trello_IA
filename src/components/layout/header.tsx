@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Sparkles, Plus, Code2, Search } from 'lucide-react';
+import { Sparkles, Plus, Code2, Search, Trash2 } from 'lucide-react';
 import { ProjectTechStack } from '@/core/domain/entities/tech-stack.entity';
 import { ThemeToggle } from '../theme/theme-toggle';
 
@@ -13,6 +13,7 @@ interface HeaderProps {
   onOpenNewCardModal?: () => void;
   onSearchChange?: (val: string) => void;
   searchValue?: string;
+  onDeleteProject?: () => void;
 }
 
 export function Header({
@@ -23,6 +24,7 @@ export function Header({
   onOpenNewCardModal,
   onSearchChange,
   searchValue = '',
+  onDeleteProject,
 }: HeaderProps) {
   const allTechs = [
     ...(techStack?.frameworks || []),
@@ -94,6 +96,17 @@ export function Header({
 
           {/* Theme Toggle in Header */}
           <ThemeToggle />
+
+          {/* Delete Project Button */}
+          {onDeleteProject && (
+            <button
+              onClick={onDeleteProject}
+              title="Excluir este Projeto"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/60 transition-colors"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
     </header>

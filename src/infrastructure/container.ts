@@ -13,6 +13,7 @@ import { CalculateBoardMetricsUseCase } from '../core/use-cases/analytics/calcul
 import { UploadProjectDocUseCase } from '../core/use-cases/documents/upload-project-doc.use-case';
 import { ListProjectDocsUseCase } from '../core/use-cases/documents/list-project-docs.use-case';
 import { CreateBoardUseCase } from '../core/use-cases/board/create-board.use-case';
+import { DeleteBoardUseCase } from '../core/use-cases/board/delete-board.use-case';
 import { ListBoardsSummaryUseCase } from '../core/use-cases/board/list-boards-summary.use-case';
 
 // Instâncias Singleton de Infraestrutura
@@ -21,6 +22,7 @@ const aiService = new AiServiceFacade();
 
 // Instâncias dos Casos de Uso
 export const createBoardUseCase = new CreateBoardUseCase(store);
+export const deleteBoardUseCase = new DeleteBoardUseCase(store);
 export const listBoardsSummaryUseCase = new ListBoardsSummaryUseCase(store);
 export const extractTechStackFromMdUseCase = new ExtractTechStackFromMdUseCase(aiService, store);
 export const getBoardDetailsUseCase = new GetBoardDetailsUseCase(store);

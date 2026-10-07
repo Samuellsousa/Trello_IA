@@ -24,7 +24,9 @@ import {
   Server,
   Database,
   Rocket,
-  Cpu
+  Cpu,
+  Trash2,
+  AlertTriangle
 } from 'lucide-react';
 import { ProjectSummary } from '@/core/domain/entities/board.entity';
 import { PREDEFINED_TASK_CATEGORIES, findCategoryMeta } from '@/core/domain/constants/task-categories';
@@ -66,13 +68,17 @@ export function ProjectHubView({ initialProjects }: ProjectHubViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  // Form State
   const [projectName, setProjectName] = useState('');
   const [projectDescription, setProjectDescription] = useState('');
   const [selectedTechs, setSelectedTechs] = useState<string[]>(['TypeScript', 'Next.js 14', 'Tailwind CSS']);
   const [customTechInput, setCustomTechInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // Delete Project Confirmation Modal State
+  const [projectToDelete, setProjectToDelete] = useState<ProjectSummary | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   // Totais agregados
   const stats = useMemo(() => {
@@ -161,6 +167,31 @@ export function ProjectHubView({ initialProjects }: ProjectHubViewProps) {
       setErrorMessage(err.message || 'Falha na comunicação com o servidor');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmDeleteProject = async () => {
+    if (!projectToDelete) return;
+    setIsDeleting(true);
+    setDeleteError('');
+
+    try {
+      const res = await fetch(`/api/boards?boardId=${encodeURIComponent(projectToDelete.id)}`, {
+        method: 'DELETE',
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Erro ao excluir o projeto');
+      }
+
+      setProjects((prev) => prev.filter((p) => p.id !== projectToDelete.id));
+      setProjectToDelete(null);
+      router.refresh();
+    } catch (err: any) {
+      setDeleteError(err.message || 'Falha ao excluir o projeto');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -358,18 +389,34 @@ export function ProjectHubView({ initialProjects }: ProjectHubViewProps) {
                           </div>
                         </div>
 
-                        {/* Badge de Conclusão */}
-                        <span
-                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                            percentage === 100
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                              : percentage > 0
-                              ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30'
-                              : 'bg-slate-100 dark:bg-[#152e24] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-[#1b3d30]'
-                          }`}
-                        >
-                          {percentage}%
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {/* Badge de Conclusão */}
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                              percentage === 100
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                : percentage > 0
+                                ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30'
+                                : 'bg-slate-100 dark:bg-[#152e24] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-[#1b3d30]'
+                            }`}
+                          >
+                            {percentage}%
+                          </span>
+
+                          {/* Botão de Excluir Projeto */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setProjectToDelete(project);
+                            }}
+                            title="Excluir Projeto"
+                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/60 transition-all opacity-80 group-hover:opacity-100"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
 
                       {/* Descrição */}
@@ -639,6 +686,105 @@ export function ProjectHubView({ initialProjects }: ProjectHubViewProps) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Popup de Confirmação para Excluir Projeto */}
+      {projectToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-[#0c231b] border border-rose-200/80 dark:border-rose-900/60 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-scale-up">
+            {/* Header com Alerta */}
+            <div className="p-5 border-b border-[#f0dede] dark:border-[#2d1717] bg-rose-50/70 dark:bg-[#201010]/60 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-200 dark:border-rose-900/80 shadow-xs">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-rose-950 dark:text-rose-100">
+                    Excluir Projeto
+                  </h3>
+                  <p className="text-[11px] text-rose-700/80 dark:text-rose-300/70">
+                    Ação permanente e irreversível
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  if (!isDeleting) {
+                    setProjectToDelete(null);
+                    setDeleteError('');
+                  }
+                }}
+                disabled={isDeleting}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Conteúdo Explicativo */}
+            <div className="p-6 space-y-4">
+              {deleteError && (
+                <div className="p-3 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 text-xs border border-rose-300 dark:border-rose-900">
+                  {deleteError}
+                </div>
+              )}
+
+              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                Tem certeza de que deseja excluir o projeto{' '}
+                <strong className="text-slate-900 dark:text-white font-bold underline decoration-rose-400 decoration-2">
+                  "{projectToDelete.name}"
+                </strong>
+                ?
+              </p>
+
+              <div className="p-3.5 rounded-xl bg-[#fbf5f5] dark:bg-[#180e0e] border border-rose-200/70 dark:border-rose-900/50 space-y-2 text-xs">
+                <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-semibold text-[11px]">
+                  <span>O que será removido definitivamente:</span>
+                </div>
+                <ul className="text-[11px] text-slate-600 dark:text-slate-300 space-y-1 list-disc list-inside">
+                  <li>Todos os {projectToDelete.totalCards || 0} cartões e checklists deste projeto</li>
+                  <li>Todas as colunas Kanban associadas</li>
+                  <li>Todas as métricas analíticas e histórico de fluxo</li>
+                  <li>Todos os {projectToDelete.docsCount || 0} documentos .md vinculados</li>
+                </ul>
+              </div>
+            </div>
+
+            {/* Ações */}
+            <div className="px-6 py-4 border-t border-[#dbe8e0] dark:border-[#153a2d] bg-[#f8faf9] dark:bg-[#091f17] flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setProjectToDelete(null);
+                  setDeleteError('');
+                }}
+                disabled={isDeleting}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#123025] rounded-xl transition-colors disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="button"
+                onClick={handleConfirmDeleteProject}
+                disabled={isDeleting}
+                className="flex items-center gap-2 bg-rose-600 hover:bg-rose-700 text-white px-5 py-2 rounded-xl text-xs font-semibold shadow-sm transition-all disabled:opacity-50 hover:scale-[1.02] active:scale-[0.98]"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Excluindo...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Sim, Excluir Projeto</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
