@@ -37,6 +37,12 @@ if %ERRORLEVEL% EQU 0 (
     echo         O Trello AI usara o motor semantico nativo (Fallback Offline).
 )
 
+:: 3. Garantir porta 3000 livre de processos zumbis
+echo [*] Verificando e liberando porta 3000...
+for /f "tokens=5" %%a in ('netstat -aon 2^>nul ^| findstr ":3000" ^| findstr "LISTENING"') do (
+    taskkill /F /PID %%a >nul 2>&1
+)
+
 echo.
 echo ================================================================================
 echo [*] Iniciando servidor Next.js em http://localhost:3000 ...
