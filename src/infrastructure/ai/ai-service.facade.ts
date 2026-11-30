@@ -18,7 +18,7 @@ export class AiServiceFacade implements IAiService {
 
   async generateCardFromPrompt(
     prompt: string,
-    context?: { boardName?: string; existingTags?: string[]; techStack?: string[] }
+    context?: { boardName?: string; existingTags?: string[]; techStack?: string[]; isTicket?: boolean }
   ): Promise<AiGeneratedCardResult> {
     // Tenta usar Ollama se disponível
     if (process.env.ENABLE_OLLAMA === 'true') {
@@ -27,8 +27,23 @@ export class AiServiceFacade implements IAiService {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: process.env.OLLAMA_MODEL || 'llama3',
-            prompt: `Gere uma tarefa em JSON com { title, description, priority (low/medium/high/urgent), tags, estimatedHours, storyPoints, checklists: [{title, isCompleted}] } para: ${prompt}`,
+            model: process.env.OLLAMA_MODEL || 'qwen2.5:14b',
+            prompt: `Você é um analista de engenharia e gerente de projetos ágil. Analise esta solicitação/chamado e retorne APENAS um JSON válido com o seguinte formato:
+{
+  "title": "título curto e objetivo, se for chamado use [CHAMADO/AMB]",
+  "description": "descrição técnica detalhada e escopo em markdown",
+  "priority": "low" | "medium" | "high" | "urgent",
+  "environment": "DEV" | "HOMOLOG" | "PROD" | "ALL",
+  "layer": "BACKEND" | "FRONTEND" | "DEVOPS" | "DATABASE" | "FULLSTACK",
+  "type": "CHAMADO" | "TAREFA" | "BUG" | "FEATURE",
+  "requester": "nome do solicitante ou equipe",
+  "slaHours": 2 | 8 | 24 | 48,
+  "tags": ["tag1", "tag2"],
+  "estimatedHours": 4,
+  "storyPoints": 3,
+  "checklists": [{"title": "subtarefa 1", "isCompleted": false}]
+}
+Texto: ${prompt}`,
             stream: false,
             format: 'json',
           }),
@@ -37,8 +52,19 @@ export class AiServiceFacade implements IAiService {
           const data = await res.json();
           const parsed = JSON.parse(data.response);
           return {
-            ...parsed,
-            rationale: 'Processado via modelo local Ollama.',
+            title: parsed.title,
+            description: parsed.description,
+            priority: parsed.priority || 'medium',
+            environment: parsed.environment || 'DEV',
+            layer: parsed.layer || 'FULLSTACK',
+            type: parsed.type || 'TAREFA',
+            requester: parsed.requester || 'Equipe Interna',
+            slaHours: parsed.slaHours || 24,
+            tags: parsed.tags || [],
+            estimatedHours: parsed.estimatedHours || 4,
+            storyPoints: parsed.storyPoints || 3,
+            checklists: parsed.checklists || [],
+            rationale: 'Processado via modelo local de IA Ollama (100% Offline).',
           };
         }
       } catch (e) {

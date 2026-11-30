@@ -1,4 +1,4 @@
-import { CreateCardDTO } from '../entities/card.entity';
+import { CreateCardDTO, CardEnvironment, CardLayer, CardType } from '../entities/card.entity';
 import { TechItem } from '../entities/tech-stack.entity';
 import { ProjectDocument } from '../entities/document.entity';
 import { BoardAggregate } from '../entities/board.entity';
@@ -14,6 +14,13 @@ export interface AiGeneratedCardResult {
   suggestedColumnTitle?: string;
   checklists: { title: string; isCompleted: boolean }[];
   rationale?: string;
+
+  // Novos metadados de Chamados e Ambientes
+  environment?: CardEnvironment;
+  layer?: CardLayer;
+  type?: CardType;
+  requester?: string;
+  slaHours?: number;
 }
 
 export interface AiDocQueryResponse {
@@ -25,7 +32,7 @@ export interface AiDocQueryResponse {
 export interface IAiService {
   generateCardFromPrompt(
     prompt: string, 
-    context?: { boardName?: string; existingTags?: string[]; techStack?: string[] }
+    context?: { boardName?: string; existingTags?: string[]; techStack?: string[]; isTicket?: boolean }
   ): Promise<AiGeneratedCardResult>;
 
   extractTechStackFromMarkdown(

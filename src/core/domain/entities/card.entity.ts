@@ -2,6 +2,12 @@ export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
 
 export type CardStatus = 'BACKLOG' | 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE';
 
+export type CardEnvironment = 'DEV' | 'HOMOLOG' | 'PROD' | 'ALL';
+
+export type CardLayer = 'BACKEND' | 'FRONTEND' | 'DEVOPS' | 'DATABASE' | 'FULLSTACK' | 'INFRA';
+
+export type CardType = 'CHAMADO' | 'TAREFA' | 'BUG' | 'FEATURE';
+
 export interface ChecklistItem {
   id: string;
   title: string;
@@ -33,6 +39,13 @@ export interface Card {
   comments: CardComment[];
   createdAt: string;
   updatedAt: string;
+
+  // Novos campos para Chamados, Ambientes e Produtividade
+  environment?: CardEnvironment;
+  layer?: CardLayer;
+  type?: CardType;
+  requester?: string;
+  slaHours?: number;
 }
 
 export interface CreateCardDTO {
@@ -47,4 +60,10 @@ export interface CreateCardDTO {
   estimatedHours?: number;
   storyPoints?: number;
   checklists?: Array<{ title: string; isCompleted?: boolean }>;
+
+  environment?: CardEnvironment;
+  layer?: CardLayer;
+  type?: CardType;
+  requester?: string;
+  slaHours?: number;
 }

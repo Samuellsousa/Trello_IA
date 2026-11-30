@@ -17,6 +17,7 @@ interface PromptToCardModalProps {
   onClose: () => void;
   columns: Column[];
   onCardCreated: () => void;
+  boardId?: string;
 }
 
 export function PromptToCardModal({
@@ -24,6 +25,7 @@ export function PromptToCardModal({
   onClose,
   columns,
   onCardCreated,
+  boardId = 'board-default',
 }: PromptToCardModalProps) {
   const [prompt, setPrompt] = useState('');
   const [targetColumnId, setTargetColumnId] = useState(columns[0]?.id || '');
@@ -43,7 +45,7 @@ export function PromptToCardModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt,
-          boardId: 'board-default',
+          boardId,
           targetColumnId: targetColumnId || columns[0]?.id,
           autoCreate: false,
         }),
@@ -70,7 +72,7 @@ export function PromptToCardModal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          boardId: 'board-default',
+          boardId,
           columnId: targetColumnId || columns[0]?.id,
           title: preview.title,
           description: preview.description,

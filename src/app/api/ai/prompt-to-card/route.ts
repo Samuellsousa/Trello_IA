@@ -4,7 +4,7 @@ import { generateCardFromPromptUseCase } from '@/infrastructure/container';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { prompt, boardId = 'board-default', targetColumnId, autoCreate = false } = body;
+    const { prompt, boardId = 'board-default', targetColumnId, autoCreate = false, isTicket = false } = body;
 
     if (!prompt || typeof prompt !== 'string' || prompt.trim() === '') {
       return NextResponse.json({ error: 'O prompt de atividade é obrigatório' }, { status: 400 });
@@ -15,6 +15,7 @@ export async function POST(request: Request) {
       boardId,
       targetColumnId,
       autoCreate,
+      isTicket,
     });
 
     return NextResponse.json(result);

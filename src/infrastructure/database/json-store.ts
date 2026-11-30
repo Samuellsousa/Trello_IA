@@ -409,6 +409,11 @@ export class JsonFileStore implements IBoardRepository, IDocumentRepository {
       comments: [],
       createdAt: now,
       updatedAt: now,
+      environment: dto.environment || 'DEV',
+      layer: dto.layer || 'FULLSTACK',
+      type: dto.type || 'TAREFA',
+      requester: dto.requester || '',
+      slaHours: dto.slaHours || 0,
     };
 
     this.data.cards.push(newCard);

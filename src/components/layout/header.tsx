@@ -1,17 +1,21 @@
 'use client';
 
 import React from 'react';
-import { Sparkles, Plus, Code2, Search, Trash2 } from 'lucide-react';
+import { Sparkles, Plus, Code2, Search, Trash2, Headphones } from 'lucide-react';
 import { ProjectTechStack } from '@/core/domain/entities/tech-stack.entity';
-import { ThemeToggle } from '../theme/theme-toggle';
+import { Card } from '@/core/domain/entities/card.entity';
+import { NotificationsBell } from './notifications-bell';
 
 interface HeaderProps {
   title: string;
   subtitle?: string;
   techStack?: ProjectTechStack;
+  cards?: Card[];
   onOpenAiPromptModal?: () => void;
+  onOpenTicketModal?: () => void;
   onOpenNewCardModal?: () => void;
   onSearchChange?: (val: string) => void;
+  onSelectCard?: (card: Card) => void;
   searchValue?: string;
   onDeleteProject?: () => void;
 }
@@ -20,9 +24,12 @@ export function Header({
   title,
   subtitle,
   techStack,
+  cards = [],
   onOpenAiPromptModal,
+  onOpenTicketModal,
   onOpenNewCardModal,
   onSearchChange,
+  onSelectCard,
   searchValue = '',
   onDeleteProject,
 }: HeaderProps) {
@@ -60,7 +67,7 @@ export function Header({
         {/* Actions & Search */}
         <div className="flex items-center gap-3">
           {onSearchChange && (
-            <div className="relative w-48 sm:w-64">
+            <div className="relative w-40 sm:w-56">
               <Search className="w-4 h-4 text-emerald-700/50 dark:text-emerald-400/50 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -72,11 +79,23 @@ export function Header({
             </div>
           )}
 
+          {/* Ticket Ingestion Button */}
+          {onOpenTicketModal && (
+            <button
+              onClick={onOpenTicketModal}
+              title="Cadastrar Chamado ou Incidente com IA"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
+            >
+              <Headphones className="w-3.5 h-3.5" />
+              <span>Novo Chamado IA</span>
+            </button>
+          )}
+
           {/* AI Prompt Button */}
           {onOpenAiPromptModal && (
             <button
               onClick={onOpenAiPromptModal}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
             >
               <Sparkles className="w-3.5 h-3.5 text-emerald-200" />
               <span>Criar com IA</span>
@@ -94,8 +113,8 @@ export function Header({
             </button>
           )}
 
-          {/* Theme Toggle in Header */}
-          <ThemeToggle />
+          {/* Notification Bell */}
+          <NotificationsBell cards={cards} onSelectCard={onSelectCard} />
 
           {/* Delete Project Button */}
           {onDeleteProject && (

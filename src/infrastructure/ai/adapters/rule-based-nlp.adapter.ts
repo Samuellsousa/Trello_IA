@@ -67,40 +67,89 @@ const TECH_CATALOG: { name: string; category: TechCategory; aliases: string[] }[
 export class RuleBasedNlpAdapter implements IAiService {
   async generateCardFromPrompt(
     prompt: string,
-    context?: { boardName?: string; existingTags?: string[]; techStack?: string[] }
+    context?: { boardName?: string; existingTags?: string[]; techStack?: string[]; isTicket?: boolean }
   ): Promise<AiGeneratedCardResult> {
     const clean = prompt.trim();
 
-    // 1. Prioridade
-    let priority: 'low' | 'medium' | 'high' | 'urgent' = 'medium';
-    if (/urgente|critico|crítico|imediat|bloqueante/i.test(clean)) {
-      priority = 'urgent';
-    } else if (/alta|importante|priorit[aá]ri/i.test(clean)) {
-      priority = 'high';
-    } else if (/baixa|depois|opcional/i.test(clean)) {
-      priority = 'low';
+    // 0. Detecção de Tipo
+    let type: 'CHAMADO' | 'TAREFA' | 'BUG' | 'FEATURE' = context?.isTicket ? 'CHAMADO' : 'TAREFA';
+    if (/chamado|ticket|incidente|suporte|cliente|reclama[cç][aã]o|socorro|abrir chamado/i.test(clean)) {
+      type = 'CHAMADO';
+    } else if (/bug|erro|falha|crash|quebrou|travou|n[aã]o funciona|500|exception|timeout/i.test(clean)) {
+      type = 'BUG';
+    } else if (/feature|funcionalidade|nova tela|adicionar|novo m[oó]dulo/i.test(clean)) {
+      type = 'FEATURE';
     }
 
-    // 2. Horas estimadas
-    let estimatedHours = 4;
+    // 1. Detecção de Ambiente
+    let environment: 'DEV' | 'HOMOLOG' | 'PROD' | 'ALL' = 'DEV';
+    if (/prod|produ[cç][aã]o|no ar|servidor oficial|cliente final|live|oficial/i.test(clean)) {
+      environment = 'PROD';
+    } else if (/homolog|homologa[cç][aã]o|staging|teste|hml|qa|stage/i.test(clean)) {
+      environment = 'HOMOLOG';
+    } else if (/dev|desenvolvimento|local|branch|sprint/i.test(clean)) {
+      environment = 'DEV';
+    } else if (type === 'CHAMADO') {
+      // Chamados de clientes sem ambiente explícito geralmente são em Produção
+      environment = 'PROD';
+    }
+
+    // 2. Detecção de Camada Técnica (Layer)
+    let layer: 'BACKEND' | 'FRONTEND' | 'DEVOPS' | 'DATABASE' | 'FULLSTACK' | 'INFRA' = 'FULLSTACK';
+    const isBackend = /back|api|endpoint|servidor|node|fastapi|nest|express|django|spring|controller|service|jwt|smtp|email|webhook/i.test(clean);
+    const isFrontend = /front|tela|ui|css|layout|design|interface|modal|bot[aã]o|p[aá]gina|componente|responsiv|view|react|tailwind/i.test(clean);
+    const isDevops = /devops|deploy|docker|k8s|kubernetes|ingress|traefik|pipeline|ci\/cd|cluster|vps|ssl|cloudflared|portainer/i.test(clean);
+    const isDb = /banco|database|postgres|mongodb|redis|sql|tabela|coluna|migration|prisma|query|persist[eê]ncia/i.test(clean);
+
+    if (isDevops) layer = 'DEVOPS';
+    else if (isDb) layer = 'DATABASE';
+    else if (isBackend && isFrontend) layer = 'FULLSTACK';
+    else if (isBackend) layer = 'BACKEND';
+    else if (isFrontend) layer = 'FRONTEND';
+
+    // 3. Prioridade e SLA
+    let priority: 'low' | 'medium' | 'high' | 'urgent' = 'medium';
+    let slaHours = 24;
+
+    if (environment === 'PROD' && (type === 'CHAMADO' || type === 'BUG')) {
+      priority = 'urgent';
+      slaHours = 2; // SLA Crítico de Produção: 2 horas
+    } else if (/urgente|critico|crítico|imediat|bloqueante|p0|urg[eê]ncia/i.test(clean)) {
+      priority = 'urgent';
+      slaHours = 4;
+    } else if (environment === 'PROD' || /alta|importante|priorit[aá]ri|p1/i.test(clean)) {
+      priority = 'high';
+      slaHours = 8;
+    } else if (/baixa|depois|opcional|melhoria futura|p3/i.test(clean)) {
+      priority = 'low';
+      slaHours = 72;
+    }
+
+    // 4. Horas estimadas
+    let estimatedHours = priority === 'urgent' ? 2 : priority === 'high' ? 4 : 8;
     const hoursMatch = clean.match(/(\d+)\s*(h|horas|hrs)/i);
     if (hoursMatch) {
       estimatedHours = parseInt(hoursMatch[1], 10);
     }
 
-    // 3. Story points proporcional às horas
+    // 5. Story points proporcional às horas
     const storyPoints = Math.max(1, Math.round(estimatedHours * 0.8));
 
-    // 4. Extração de tags correspondentes
-    const tags: string[] = [];
-    if (/bug|erro|falha|corre[cç][aã]o/i.test(clean)) tags.push('Bug');
-    if (/feature|funcionalidade|criar|implementar|adicionar/i.test(clean)) tags.push('Feature');
-    if (/front|tela|ui|css|layout|design/i.test(clean)) tags.push('Frontend');
-    if (/back|api|endpoint|servidor|banco/i.test(clean)) tags.push('Backend');
-    if (/ia|ai|prompt|rag|llm|modelo/i.test(clean)) tags.push('AI');
-    if (/doc|documenta[cç][aã]o|readme/i.test(clean)) tags.push('Documentação');
+    // 6. Solicitante / Requester
+    let requester = 'Equipe Interna';
+    const reqMatch = clean.match(/(solicitante|solicitado por|cliente|aberto por|de):\s*([a-zA-ZÀ-ÿ0-9\s]+?)(?:[-,\n]|$)/i);
+    if (reqMatch) {
+      requester = reqMatch[2].trim();
+    } else if (type === 'CHAMADO') {
+      requester = 'Suporte / Cliente';
+    }
 
-    // Casar com a stack do projeto se aplicável
+    // 7. Extração de tags correspondentes
+    const tags: string[] = [];
+    tags.push(type === 'CHAMADO' ? 'Chamado' : type === 'BUG' ? 'Bug' : 'Tarefa');
+    tags.push(environment);
+    tags.push(layer);
+
     if (context?.techStack) {
       context.techStack.forEach((t) => {
         if (new RegExp(`\\b${t}\\b`, 'i').test(clean) && !tags.includes(t)) {
@@ -109,45 +158,58 @@ export class RuleBasedNlpAdapter implements IAiService {
       });
     }
 
-    if (tags.length === 0) tags.push('Geral');
-
-    // 5. Checklists gerados contextualmente
+    // 8. Checklists contextuais detalhadas
     const checklists: { title: string; isCompleted: boolean }[] = [];
-    if (/autentica|login|oauth|token/i.test(clean)) {
-      checklists.push({ title: 'Configurar middleware de sessão/tokens', isCompleted: false });
-      checklists.push({ title: 'Implementar validação e formulário de login', isCompleted: false });
-      checklists.push({ title: 'Criar testes de autenticação', isCompleted: false });
-    } else if (/banco|migration|tabela|schema/i.test(clean)) {
-      checklists.push({ title: 'Definir schema e relacionamentos', isCompleted: false });
-      checklists.push({ title: 'Executar e validar migration', isCompleted: false });
-      checklists.push({ title: 'Criar repositório com queries tipadas', isCompleted: false });
-    } else if (/componente|tela|ui|layout/i.test(clean)) {
-      checklists.push({ title: 'Desenvolver layout responsivo com Tailwind', isCompleted: false });
-      checklists.push({ title: 'Vincular estados e interatividade', isCompleted: false });
-      checklists.push({ title: 'Validar estados de loading e erro', isCompleted: false });
+    if (type === 'CHAMADO' || type === 'BUG') {
+      checklists.push({ title: `[${environment}] Investigar logs de erro e rastrear payload/origem`, isCompleted: false });
+      checklists.push({ title: `Reproduzir falha em ambiente local/DEV`, isCompleted: false });
+      checklists.push({ title: `Aplicar correção de código na camada ${layer}`, isCompleted: false });
+      checklists.push({ title: `Validar em HOMOLOG antes do deploy oficial`, isCompleted: false });
+      if (environment === 'PROD') {
+        checklists.push({ title: `Deploy em PRODUÇÃO e comunicação ao solicitante (${requester})`, isCompleted: false });
+      }
+    } else if (layer === 'FRONTEND') {
+      checklists.push({ title: 'Desenvolver layout responsivo com Tailwind e acessibilidade', isCompleted: false });
+      checklists.push({ title: 'Vincular estados, dados reativos e validações de input', isCompleted: false });
+      checklists.push({ title: 'Validar estados de loading, feedback de erro e sucesso', isCompleted: false });
+    } else if (layer === 'BACKEND' || layer === 'DATABASE') {
+      checklists.push({ title: 'Definir contratos de rota, DTOs e regras de validação', isCompleted: false });
+      checklists.push({ title: 'Implementar camada de UseCase e repositório tipado', isCompleted: false });
+      checklists.push({ title: 'Testes de integração e tratamento de exceções', isCompleted: false });
     } else {
       checklists.push({ title: 'Planejamento e especificação dos requisitos', isCompleted: true });
       checklists.push({ title: 'Implementação da funcionalidade principal', isCompleted: false });
-      checklists.push({ title: 'Validação e revisão final', isCompleted: false });
+      checklists.push({ title: `Validação e deploy no ambiente ${environment}`, isCompleted: false });
     }
 
-    // 6. Título limpo
-    let title = clean.split('\n')[0].replace(/^(criar|fazer|implementar|tarefa:?)\s*/i, '');
+    // 9. Título estruturado
+    let title = clean.split('\n')[0].replace(/^(criar|fazer|implementar|tarefa:?|chamado:?|ticket:?|bug:?)\s*/i, '');
     if (title.length > 70) {
       title = title.substring(0, 67) + '...';
     }
-    // Capitalizar primeira letra
     title = title.charAt(0).toUpperCase() + title.slice(1);
+
+    if (type === 'CHAMADO') {
+      title = `[CHAMADO/${environment}] ${title}`;
+    }
+
+    const suggestedColumn = type === 'CHAMADO' ? 'Triagem' : priority === 'urgent' ? 'A Fazer' : 'Backlog';
 
     return {
       title,
-      description: `**Objetivo:** ${clean}\n\n*Gerado automaticamente pelo motor inteligente de tarefas.*`,
+      description: `### 📋 Especificação do Registro\n**Tipo:** ${type} | **Ambiente:** ${environment} | **Camada:** ${layer}\n**Solicitante:** ${requester} | **SLA Alvo:** ${slaHours}h\n\n**Descrição Detalhada:**\n${clean}\n\n*Triagem e análise automatizada via Motor Inteligente.*`,
       priority,
       tags,
       estimatedHours,
       storyPoints,
       checklists,
-      rationale: `Análise estruturada: prioridade ${priority}, esforço estimado de ${estimatedHours}h (${storyPoints} SP), com ${checklists.length} subtarefas sugeridas.`,
+      environment,
+      layer,
+      type,
+      requester,
+      slaHours,
+      suggestedColumnTitle: suggestedColumn,
+      rationale: `Classificado como ${type} em ambiente ${environment} (${layer}). Prioridade ${priority.toUpperCase()} com SLA de ${slaHours}h e ${checklists.length} etapas sugeridas.`,
     };
   }
 

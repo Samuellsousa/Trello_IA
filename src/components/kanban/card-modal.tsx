@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Card, PriorityLevel } from '@/core/domain/entities/card.entity';
+import { Card, PriorityLevel, CardEnvironment, CardLayer, CardType } from '@/core/domain/entities/card.entity';
 import { CategorySelector } from './category-selector';
 
 interface CardModalProps {
@@ -37,6 +37,11 @@ export function CardModal({
   const [description, setDescription] = useState(card.description);
   const [priority, setPriority] = useState<PriorityLevel>(card.priority);
   const [status, setStatus] = useState<any>(card.status || 'TODO');
+  const [environment, setEnvironment] = useState<CardEnvironment>(card.environment || 'DEV');
+  const [layer, setLayer] = useState<CardLayer>(card.layer || 'FULLSTACK');
+  const [type, setType] = useState<CardType>(card.type || 'TAREFA');
+  const [requester, setRequester] = useState(card.requester || '');
+  const [slaHours, setSlaHours] = useState(card.slaHours || (card.environment === 'PROD' ? 2 : 24));
   const [dueDate, setDueDate] = useState(card.dueDate ? card.dueDate.split('T')[0] : '');
   const [estimatedHours, setEstimatedHours] = useState(card.estimatedHours || 0);
   const [storyPoints, setStoryPoints] = useState(card.storyPoints || 0);
@@ -58,6 +63,11 @@ export function CardModal({
           description,
           priority,
           status,
+          environment,
+          layer,
+          type,
+          requester,
+          slaHours: Number(slaHours),
           completedAt: status === 'DONE' ? (card.completedAt || new Date().toISOString()) : undefined,
           dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
           estimatedHours: Number(estimatedHours),
@@ -147,7 +157,7 @@ export function CardModal({
 
         {/* Content */}
         <div className="p-6 space-y-6 overflow-y-auto flex-1">
-          {/* Properties row */}
+          {/* Properties row 1: Status, Priority, Environment, Layer, Type */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 rounded-xl bg-[#edf5f0] dark:bg-[#081a13] border border-[#d2e4d8] dark:border-[#163a2d] text-xs">
             {/* Status */}
             <div>
@@ -171,13 +181,87 @@ export function CardModal({
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as PriorityLevel)}
-                className="w-full bg-white dark:bg-[#0c221a] border border-[#d2e4d8] dark:border-[#163a2d] rounded-lg p-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-600"
+                className="w-full bg-white dark:bg-[#0c221a] border border-[#d2e4d8] dark:border-[#163a2d] rounded-lg p-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
               >
                 <option value="low">Baixa</option>
                 <option value="medium">Média</option>
                 <option value="high">Alta</option>
-                <option value="urgent">Urgente</option>
+                <option value="urgent">Urgente (Crítico)</option>
               </select>
+            </div>
+
+            {/* Environment */}
+            <div>
+              <span className="text-emerald-900/70 dark:text-emerald-300/70 font-medium block mb-1">Ambiente</span>
+              <select
+                value={environment}
+                onChange={(e) => setEnvironment(e.target.value as CardEnvironment)}
+                className="w-full bg-white dark:bg-[#0c221a] border border-[#d2e4d8] dark:border-[#163a2d] rounded-lg p-2 font-bold text-rose-600 dark:text-rose-400 focus:outline-none focus:border-emerald-600"
+              >
+                <option value="DEV">DEV</option>
+                <option value="HOMOLOG">HOMOLOG</option>
+                <option value="PROD">PROD</option>
+                <option value="ALL">TODOS</option>
+              </select>
+            </div>
+
+            {/* Layer */}
+            <div>
+              <span className="text-emerald-900/70 dark:text-emerald-300/70 font-medium block mb-1">Camada</span>
+              <select
+                value={layer}
+                onChange={(e) => setLayer(e.target.value as CardLayer)}
+                className="w-full bg-white dark:bg-[#0c221a] border border-[#d2e4d8] dark:border-[#163a2d] rounded-lg p-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
+              >
+                <option value="BACKEND">Backend</option>
+                <option value="FRONTEND">Frontend</option>
+                <option value="DEVOPS">DevOps</option>
+                <option value="DATABASE">Banco de Dados</option>
+                <option value="FULLSTACK">Fullstack</option>
+                <option value="INFRA">Infraestrutura</option>
+              </select>
+            </div>
+
+            {/* Type */}
+            <div>
+              <span className="text-emerald-900/70 dark:text-emerald-300/70 font-medium block mb-1">Tipo de Registro</span>
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value as CardType)}
+                className="w-full bg-white dark:bg-[#0c221a] border border-[#d2e4d8] dark:border-[#163a2d] rounded-lg p-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-600 font-semibold"
+              >
+                <option value="TAREFA">Tarefa</option>
+                <option value="CHAMADO">🚨 Chamado / Incidente</option>
+                <option value="BUG">Bug / Falha</option>
+                <option value="FEATURE">Feature</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Properties row 2: Due Date, Requester, SLA, Story Points, Estimated Hours */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 rounded-xl bg-[#edf5f0] dark:bg-[#081a13] border border-[#d2e4d8] dark:border-[#163a2d] text-xs">
+            {/* Requester */}
+            <div>
+              <span className="text-emerald-900/70 dark:text-emerald-300/70 font-medium block mb-1">Solicitante</span>
+              <input
+                type="text"
+                placeholder="Ex: Suporte, Cliente..."
+                value={requester}
+                onChange={(e) => setRequester(e.target.value)}
+                className="w-full bg-white dark:bg-[#0c221a] border border-[#d2e4d8] dark:border-[#163a2d] rounded-lg p-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+
+            {/* SLA Hours */}
+            <div>
+              <span className="text-emerald-900/70 dark:text-emerald-300/70 font-medium block mb-1">SLA Alvo (Horas)</span>
+              <input
+                type="number"
+                min="1"
+                value={slaHours}
+                onChange={(e) => setSlaHours(Number(e.target.value))}
+                className="w-full bg-white dark:bg-[#0c221a] border border-[#d2e4d8] dark:border-[#163a2d] rounded-lg p-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-600"
+              />
             </div>
 
             {/* Due date */}

@@ -13,6 +13,7 @@ export class GenerateCardFromPromptUseCase {
     boardId: string;
     targetColumnId?: string;
     autoCreate?: boolean;
+    isTicket?: boolean;
   }): Promise<{ preview: any; createdCard?: Card }> {
     const board = await this.boardRepo.getBoardAggregate(params.boardId);
     if (!board) {
@@ -35,6 +36,7 @@ export class GenerateCardFromPromptUseCase {
       boardName: board.name,
       existingTags,
       techStack: techStackNames,
+      isTicket: params.isTicket,
     });
 
     let createdCard: Card | undefined;
@@ -63,6 +65,11 @@ export class GenerateCardFromPromptUseCase {
           estimatedHours: generated.estimatedHours,
           storyPoints: generated.storyPoints,
           checklists: generated.checklists,
+          environment: generated.environment,
+          layer: generated.layer,
+          type: generated.type,
+          requester: generated.requester,
+          slaHours: generated.slaHours,
         });
       }
     }

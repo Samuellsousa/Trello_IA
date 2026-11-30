@@ -26,11 +26,13 @@ import {
   Rocket,
   Cpu,
   Trash2,
-  AlertTriangle
+  AlertTriangle,
+  Headphones
 } from 'lucide-react';
 import { ProjectSummary } from '@/core/domain/entities/board.entity';
 import { PREDEFINED_TASK_CATEGORIES, findCategoryMeta } from '@/core/domain/constants/task-categories';
 import { ThemeToggle } from '../theme/theme-toggle';
+import { TicketIngestionModal } from '../kanban/ticket-ingestion-modal';
 
 interface ProjectHubViewProps {
   initialProjects: ProjectSummary[];
@@ -67,6 +69,7 @@ export function ProjectHubView({ initialProjects }: ProjectHubViewProps) {
   const [projects, setProjects] = useState<ProjectSummary[]>(initialProjects);
   const [searchQuery, setSearchQuery] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
 
   const [projectName, setProjectName] = useState('');
   const [projectDescription, setProjectDescription] = useState('');
@@ -238,6 +241,15 @@ export function ProjectHubView({ initialProjects }: ProjectHubViewProps) {
           </div>
 
           <ThemeToggle />
+
+          {/* Botão Novo Chamado IA */}
+          <button
+            onClick={() => setIsTicketModalOpen(true)}
+            className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <Headphones className="w-3.5 h-3.5" />
+            <span>Novo Chamado IA</span>
+          </button>
 
           {/* Botão Novo Projeto */}
           <button
@@ -788,6 +800,22 @@ export function ProjectHubView({ initialProjects }: ProjectHubViewProps) {
           </div>
         </div>
       )}
+      {/* Modal de Triagem de Chamado IA */}
+      <TicketIngestionModal
+        isOpen={isTicketModalOpen}
+        onClose={() => setIsTicketModalOpen(false)}
+        columns={[
+          { id: 'col-backlog', boardId: projects[0]?.id || 'board-default', title: 'Backlog', order: 0 },
+          { id: 'col-todo', boardId: projects[0]?.id || 'board-default', title: 'A Fazer', order: 1 }
+        ]}
+        onCardCreated={() => {
+          if (projects[0]?.id) {
+            router.push(`/board/${projects[0].id}`);
+          }
+          router.refresh();
+        }}
+        boardId={projects[0]?.id || 'board-default'}
+      />
     </div>
   );
 }

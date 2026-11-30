@@ -14,16 +14,17 @@ import {
   DragOverEvent,
 } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
-import { Sparkles, Plus, Loader2, Filter, X, Trash2, AlertTriangle } from 'lucide-react';
+import { Sparkles, Plus, Loader2, Filter, X, Trash2, AlertTriangle, Globe, Headphones, Layers } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { BoardAggregate } from '@/core/domain/entities/board.entity';
-import { Card } from '@/core/domain/entities/card.entity';
+import { Card, CardEnvironment, CardType } from '@/core/domain/entities/card.entity';
 import { Column } from '@/core/domain/entities/column.entity';
 import { PREDEFINED_TASK_CATEGORIES, findCategoryMeta } from '@/core/domain/constants/task-categories';
 import { ColumnContainer } from './column-container';
 import { CardItem } from './card-item';
 import { CardModal } from './card-modal';
 import { PromptToCardModal } from './prompt-to-card-modal';
+import { TicketIngestionModal } from './ticket-ingestion-modal';
 import { Header } from '../layout/header';
 
 interface BoardViewProps {
@@ -35,10 +36,13 @@ export function BoardView({ initialBoard }: BoardViewProps) {
   const [activeCard, setActiveCard] = useState<Card | null>(null);
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
+  const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   const [isNewManualCardOpen, setIsNewManualCardOpen] = useState(false);
   const [manualTargetColumnId, setManualTargetColumnId] = useState(board.columns[0]?.id || '');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedEnv, setSelectedEnv] = useState<CardEnvironment | null>(null);
+  const [selectedType, setSelectedType] = useState<CardType | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [recentlyMovedCardId, setRecentlyMovedCardId] = useState<string | null>(null);
   const router = useRouter();
@@ -327,9 +331,17 @@ export function BoardView({ initialBoard }: BoardViewProps) {
         );
       }
 
+      if (selectedEnv) {
+        filteredCards = filteredCards.filter((card) => card.environment === selectedEnv);
+      }
+
+      if (selectedType) {
+        filteredCards = filteredCards.filter((card) => (card.type || 'TAREFA') === selectedType);
+      }
+
       return { ...col, cards: filteredCards };
     });
-  }, [board.columns, searchQuery, selectedCategory]);
+  }, [board.columns, searchQuery, selectedCategory, selectedEnv, selectedType]);
 
   return (
     <div className="flex-1 flex flex-col h-screen overflow-hidden bg-[#f8faf9] dark:bg-[#071712] transition-colors duration-200">
@@ -338,82 +350,128 @@ export function BoardView({ initialBoard }: BoardViewProps) {
         title={board.name}
         subtitle={board.description}
         techStack={board.techStack}
+        cards={board.columns.flatMap((c) => c.cards)}
+        onOpenTicketModal={() => setIsTicketModalOpen(true)}
         onOpenAiPromptModal={() => setIsPromptModalOpen(true)}
         onOpenNewCardModal={() => {
           setManualTargetColumnId(board.columns[0]?.id || '');
           setIsPromptModalOpen(true);
         }}
+        onSelectCard={(c) => setSelectedCard(c)}
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         onDeleteProject={() => setIsDeleteModalOpen(true)}
       />
 
-      {/* Barra de Filtro de Categorias */}
-      <div className="px-6 py-2.5 bg-white/70 dark:bg-[#091f17]/70 border-b border-[#dbe8e0] dark:border-[#14372b] flex items-center justify-between gap-4 overflow-x-auto shrink-0 backdrop-blur-sm">
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-950 dark:text-emerald-100 mr-1">
-            <Filter className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Categorias:</span>
-          </div>
-
-          <button
-            onClick={() => setSelectedCategory(null)}
-            className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 border ${
-              selectedCategory === null
-                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                : 'bg-white dark:bg-[#0c231b] text-slate-600 dark:text-slate-300 border-[#d2e4d8] dark:border-[#153a2d] hover:border-emerald-300 dark:hover:border-emerald-700'
-            }`}
-          >
-            <span>Todas</span>
-            <span
-              className={`text-[10px] px-1.5 py-0.2 rounded-full font-semibold ${
-                selectedCategory === null
-                  ? 'bg-emerald-700/80 text-white'
-                  : 'bg-[#edf5f0] dark:bg-[#14372b] text-emerald-800 dark:text-emerald-300'
+      {/* Barra de Filtro de Ambientes, Chamados e Categorias */}
+      <div className="px-6 py-2 bg-white/80 dark:bg-[#091f17]/80 border-b border-[#dbe8e0] dark:border-[#14372b] flex items-center justify-between gap-4 overflow-x-auto shrink-0 backdrop-blur-sm">
+        <div className="flex items-center gap-3 shrink-0 flex-wrap">
+          {/* Filtro por Tipo */}
+          <div className="flex items-center gap-1 bg-[#edf5f0] dark:bg-[#081a13] p-1 rounded-xl border border-[#d2e4d8] dark:border-[#153a2d]">
+            <button
+              onClick={() => setSelectedType(null)}
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition-all ${
+                selectedType === null
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
               }`}
             >
-              {categoryCounts.all || 0}
+              Todos
+            </button>
+            <button
+              onClick={() => setSelectedType(selectedType === 'CHAMADO' ? null : 'CHAMADO')}
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${
+                selectedType === 'CHAMADO'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+              }`}
+            >
+              <Headphones className="w-3 h-3" />
+              <span>Chamados</span>
+            </button>
+            <button
+              onClick={() => setSelectedType(selectedType === 'TAREFA' ? null : 'TAREFA')}
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition-all ${
+                selectedType === 'TAREFA'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+              }`}
+            >
+              Tarefas
+            </button>
+          </div>
+
+          <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 hidden sm:block" />
+
+          {/* Filtro por Ambiente */}
+          <div className="flex items-center gap-1 bg-[#edf5f0] dark:bg-[#081a13] p-1 rounded-xl border border-[#d2e4d8] dark:border-[#153a2d]">
+            <span className="text-[10px] font-bold text-slate-500 uppercase px-1 flex items-center gap-0.5">
+              <Globe className="w-2.5 h-2.5" /> Amb:
             </span>
-          </button>
-
-          {PREDEFINED_TASK_CATEGORIES.map((cat) => {
-            const count = categoryCounts[cat.name] || 0;
-            const isSelected = selectedCategory === cat.name;
-
-            return (
+            {(['PROD', 'HOMOLOG', 'DEV'] as CardEnvironment[]).map((env) => (
               <button
-                key={cat.id}
-                onClick={() => setSelectedCategory(isSelected ? null : cat.name)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 border ${
-                  isSelected
-                    ? `${cat.activeBgColor} ${cat.activeTextColor} border-transparent shadow-sm ring-1 ring-emerald-500/30`
-                    : `${cat.bgColor} ${cat.color} ${cat.borderColor} hover:opacity-90`
+                key={env}
+                onClick={() => setSelectedEnv(selectedEnv === env ? null : env)}
+                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold tracking-tight transition-all ${
+                  selectedEnv === env
+                    ? env === 'PROD'
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : env === 'HOMOLOG'
+                      ? 'bg-amber-600 text-white shadow-xs'
+                      : 'bg-cyan-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-[#123628]'
                 }`}
               >
-                <span>{cat.name}</span>
-                {count > 0 && (
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-semibold ${
-                      isSelected
-                        ? 'bg-black/20 text-white'
-                        : 'bg-white/80 dark:bg-black/30 opacity-90'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
+                {env}
               </button>
-            );
-          })}
+            ))}
+          </div>
+
+          <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 hidden sm:block" />
+
+          {/* Filtro por Categorias */}
+          <div className="flex items-center gap-1.5 overflow-x-auto">
+            <button
+              onClick={() => setSelectedCategory(null)}
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1 border ${
+                selectedCategory === null
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                  : 'bg-white dark:bg-[#0c231b] text-slate-600 dark:text-slate-300 border-[#d2e4d8] dark:border-[#153a2d]'
+              }`}
+            >
+              <span>Categorias</span>
+            </button>
+
+            {PREDEFINED_TASK_CATEGORIES.slice(0, 5).map((cat) => {
+              const isSelected = selectedCategory === cat.name;
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => setSelectedCategory(isSelected ? null : cat.name)}
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-medium transition-all flex items-center gap-1 border ${
+                    isSelected
+                      ? `${cat.activeBgColor} ${cat.activeTextColor} border-transparent shadow-xs`
+                      : `${cat.bgColor} ${cat.color} ${cat.borderColor}`
+                  }`}
+                >
+                  <span>{cat.name}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {selectedCategory && (
+        {(selectedCategory || selectedEnv || selectedType) && (
           <button
-            onClick={() => setSelectedCategory(null)}
-            className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400 hover:underline shrink-0 font-medium"
+            onClick={() => {
+              setSelectedCategory(null);
+              setSelectedEnv(null);
+              setSelectedType(null);
+            }}
+            className="flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 hover:underline shrink-0 font-medium"
           >
             <X className="w-3.5 h-3.5" />
-            <span>Limpar filtro</span>
+            <span>Limpar filtros</span>
           </button>
         )}
       </div>
@@ -463,6 +521,15 @@ export function BoardView({ initialBoard }: BoardViewProps) {
         onClose={() => setIsPromptModalOpen(false)}
         columns={board.columns}
         onCardCreated={reloadBoard}
+        boardId={board.id}
+      />
+
+      <TicketIngestionModal
+        isOpen={isTicketModalOpen}
+        onClose={() => setIsTicketModalOpen(false)}
+        columns={board.columns}
+        onCardCreated={reloadBoard}
+        boardId={board.id}
       />
 
       {/* Modal Popup de Confirmação para Excluir Projeto */}
