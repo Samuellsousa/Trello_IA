@@ -11,7 +11,9 @@ import {
   BookOpen, 
   Loader2,
   FileCode,
-  FolderKanban
+  FolderKanban,
+  Kanban,
+  Check
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -42,6 +44,8 @@ export function DocHubView() {
 
   // Upload modal / state
   const [isUploading, setIsUploading] = useState(false);
+  const [isGeneratingCards, setIsGeneratingCards] = useState(false);
+  const [docGenerateSuccess, setDocGenerateSuccess] = useState<string | null>(null);
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadFileName, setUploadFileName] = useState('');
   const [uploadContent, setUploadContent] = useState('');
@@ -127,6 +131,39 @@ export function DocHubView() {
       console.error(e);
     } finally {
       setSubmittingDoc(false);
+    }
+  };
+
+  const handleGenerateCardsFromDoc = async () => {
+    if (!selectedDoc) return;
+    setIsGeneratingCards(true);
+    setDocGenerateSuccess(null);
+    try {
+      const res = await fetch('/api/ai/md-to-cards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          boardId: activeBoardId,
+          markdownContent: selectedDoc.content,
+          fileName: selectedDoc.fileName,
+          autoCreate: true,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Erro ao transformar .md em cartões');
+      }
+
+      const data = await res.json();
+      setDocGenerateSuccess(`${data.totalCardsCreated} cartões gerados com sucesso! Redirecionando para o Kanban...`);
+      setTimeout(() => {
+        router.push(`/board/${activeBoardId}`);
+      }, 1500);
+    } catch (err: any) {
+      alert(err.message || 'Erro ao gerar cartões');
+    } finally {
+      setIsGeneratingCards(false);
     }
   };
 
@@ -276,24 +313,53 @@ export function DocHubView() {
                       <p className="text-xs text-emerald-800/70 dark:text-emerald-300/60">Arquivo: {selectedDoc.fileName}</p>
                     </div>
 
-                    {/* Tech Badges Extraídas */}
-                    {selectedDoc.extractedTechs?.length > 0 && (
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs text-emerald-800/70 dark:text-emerald-300/60 flex items-center gap-1">
-                          <Cpu className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                          Stack Detectada:
-                        </span>
-                        {selectedDoc.extractedTechs.map((t) => (
-                          <span
-                            key={t.id}
-                            className="text-[11px] font-semibold bg-[#edf5f0] dark:bg-[#0e2a20] text-emerald-900 dark:text-emerald-300 border border-[#d2e4d8] dark:border-[#184232] px-2 py-0.5 rounded-md"
-                          >
-                            {t.name}
+                    <div className="flex items-center gap-3">
+                      {/* Botão Gerar Cartões no Kanban */}
+                      <button
+                        onClick={handleGenerateCardsFromDoc}
+                        disabled={isGeneratingCards}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
+                        title="Extrai etapas e checklists deste .md e cria cartões no quadro Kanban deste projeto"
+                      >
+                        {isGeneratingCards ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Gerando Cartões...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Kanban className="w-3.5 h-3.5 text-teal-200" />
+                            <span>Gerar Cartões no Kanban</span>
+                          </>
+                        )}
+                      </button>
+
+                      {/* Tech Badges Extraídas */}
+                      {selectedDoc.extractedTechs?.length > 0 && (
+                        <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs text-emerald-800/70 dark:text-emerald-300/60 flex items-center gap-1">
+                            <Cpu className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                            Stack:
                           </span>
-                        ))}
-                      </div>
-                    )}
+                          {selectedDoc.extractedTechs.map((t) => (
+                            <span
+                              key={t.id}
+                              className="text-[11px] font-semibold bg-[#edf5f0] dark:bg-[#0e2a20] text-emerald-900 dark:text-emerald-300 border border-[#d2e4d8] dark:border-[#184232] px-2 py-0.5 rounded-md"
+                            >
+                              {t.name}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
+
+                  {docGenerateSuccess && (
+                    <div className="mb-4 p-3 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 text-xs border border-teal-300 dark:border-teal-700 flex items-center gap-2">
+                      <Check className="w-4 h-4 text-teal-600" />
+                      <span>{docGenerateSuccess}</span>
+                    </div>
+                  )}
 
                   <div className="prose dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 text-sm leading-relaxed">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>

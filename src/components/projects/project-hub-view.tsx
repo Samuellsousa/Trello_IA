@@ -33,6 +33,7 @@ import { ProjectSummary } from '@/core/domain/entities/board.entity';
 import { PREDEFINED_TASK_CATEGORIES, findCategoryMeta } from '@/core/domain/constants/task-categories';
 import { ThemeToggle } from '../theme/theme-toggle';
 import { TicketIngestionModal } from '../kanban/ticket-ingestion-modal';
+import { CreateProjectFromMdModal } from './create-project-from-md-modal';
 
 interface ProjectHubViewProps {
   initialProjects: ProjectSummary[];
@@ -69,6 +70,7 @@ export function ProjectHubView({ initialProjects }: ProjectHubViewProps) {
   const [projects, setProjects] = useState<ProjectSummary[]>(initialProjects);
   const [searchQuery, setSearchQuery] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreateFromMdModalOpen, setIsCreateFromMdModalOpen] = useState(false);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
 
   const [projectName, setProjectName] = useState('');
@@ -249,6 +251,16 @@ export function ProjectHubView({ initialProjects }: ProjectHubViewProps) {
           >
             <Headphones className="w-3.5 h-3.5" />
             <span>Novo Chamado IA</span>
+          </button>
+
+          {/* Botão Novo Projeto via .md */}
+          <button
+            onClick={() => setIsCreateFromMdModalOpen(true)}
+            className="flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
+            title="Criar novo projeto e tarefas a partir de um arquivo .md"
+          >
+            <FileCode2 className="w-4 h-4 text-teal-200" />
+            <span>Criar via .md</span>
           </button>
 
           {/* Botão Novo Projeto */}
@@ -815,6 +827,16 @@ export function ProjectHubView({ initialProjects }: ProjectHubViewProps) {
           router.refresh();
         }}
         boardId={projects[0]?.id || 'board-default'}
+      />
+
+      {/* Modal de Criação de Projeto via .md */}
+      <CreateProjectFromMdModal
+        isOpen={isCreateFromMdModalOpen}
+        onClose={() => setIsCreateFromMdModalOpen(false)}
+        onProjectCreated={(newBoardId) => {
+          router.push(`/board/${newBoardId}`);
+          router.refresh();
+        }}
       />
     </div>
   );

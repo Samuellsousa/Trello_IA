@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Sparkles, Plus, Code2, Search, Trash2, Headphones } from 'lucide-react';
+import { Sparkles, Plus, Code2, Search, Trash2, Headphones, FileCode2 } from 'lucide-react';
 import { ProjectTechStack } from '@/core/domain/entities/tech-stack.entity';
 import { Card } from '@/core/domain/entities/card.entity';
 import { NotificationsBell } from './notifications-bell';
@@ -13,6 +13,7 @@ interface HeaderProps {
   cards?: Card[];
   onOpenAiPromptModal?: () => void;
   onOpenTicketModal?: () => void;
+  onOpenImportMdModal?: () => void;
   onOpenNewCardModal?: () => void;
   onSearchChange?: (val: string) => void;
   onSelectCard?: (card: Card) => void;
@@ -27,6 +28,7 @@ export function Header({
   cards = [],
   onOpenAiPromptModal,
   onOpenTicketModal,
+  onOpenImportMdModal,
   onOpenNewCardModal,
   onSearchChange,
   onSelectCard,
@@ -88,6 +90,18 @@ export function Header({
             >
               <Headphones className="w-3.5 h-3.5" />
               <span>Novo Chamado IA</span>
+            </button>
+          )}
+
+          {/* Import Markdown Button */}
+          {onOpenImportMdModal && (
+            <button
+              onClick={onOpenImportMdModal}
+              title="Alimentar projeto com etapas e tarefas de um arquivo .md"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
+            >
+              <FileCode2 className="w-3.5 h-3.5 text-teal-200" />
+              <span>Importar .md</span>
             </button>
           )}
 

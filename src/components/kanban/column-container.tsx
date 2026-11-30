@@ -14,6 +14,7 @@ interface ColumnContainerProps {
   onCardClick: (card: Card) => void;
   onAddCardClick: (columnId: string) => void;
   recentlyMovedCardId?: string | null;
+  viewMode?: 'fit' | 'standard' | 'expanded';
 }
 
 interface ColumnStageTheme {
@@ -90,6 +91,7 @@ export function ColumnContainer({
   onCardClick,
   onAddCardClick,
   recentlyMovedCardId,
+  viewMode = 'fit',
 }: ColumnContainerProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
@@ -102,10 +104,18 @@ export function ColumnContainer({
   const isWipExceeded = column.wipLimit ? cards.length > column.wipLimit : false;
   const stageTheme = getColumnStageTheme(column.title);
 
+  // Sizing adaptativo de acordo com o modo de enquadramento
+  const sizingClasses =
+    viewMode === 'fit'
+      ? 'flex-1 min-w-[210px] max-w-[340px]'
+      : viewMode === 'standard'
+      ? 'w-72 shrink-0'
+      : 'w-88 shrink-0';
+
   return (
     <div
       ref={setNodeRef}
-      className={`w-80 shrink-0 flex flex-col rounded-2xl ${stageTheme.containerBg} border ${stageTheme.containerBorder} transition-all max-h-[calc(100vh-140px)] shadow-xs relative overflow-hidden ${
+      className={`${sizingClasses} flex flex-col rounded-2xl ${stageTheme.containerBg} border ${stageTheme.containerBorder} transition-all h-full min-h-[460px] shadow-2xs relative overflow-hidden ${
         isOver
           ? 'ring-2 ring-emerald-500/80 shadow-lg shadow-emerald-500/15 scale-[1.01]'
           : ''

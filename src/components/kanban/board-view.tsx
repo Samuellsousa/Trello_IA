@@ -14,7 +14,7 @@ import {
   DragOverEvent,
 } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
-import { Sparkles, Plus, Loader2, Filter, X, Trash2, AlertTriangle, Globe, Headphones, Layers } from 'lucide-react';
+import { Sparkles, Plus, Loader2, Filter, X, Trash2, AlertTriangle, Globe, Headphones, Layers, LayoutGrid } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { BoardAggregate } from '@/core/domain/entities/board.entity';
 import { Card, CardEnvironment, CardType } from '@/core/domain/entities/card.entity';
@@ -25,6 +25,7 @@ import { CardItem } from './card-item';
 import { CardModal } from './card-modal';
 import { PromptToCardModal } from './prompt-to-card-modal';
 import { TicketIngestionModal } from './ticket-ingestion-modal';
+import { ImportMdModal } from './import-md-modal';
 import { Header } from '../layout/header';
 
 interface BoardViewProps {
@@ -37,6 +38,8 @@ export function BoardView({ initialBoard }: BoardViewProps) {
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+  const [isImportMdModalOpen, setIsImportMdModalOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<'fit' | 'standard' | 'expanded'>('fit');
   const [isNewManualCardOpen, setIsNewManualCardOpen] = useState(false);
   const [manualTargetColumnId, setManualTargetColumnId] = useState(board.columns[0]?.id || '');
   const [searchQuery, setSearchQuery] = useState('');
@@ -352,6 +355,7 @@ export function BoardView({ initialBoard }: BoardViewProps) {
         techStack={board.techStack}
         cards={board.columns.flatMap((c) => c.cards)}
         onOpenTicketModal={() => setIsTicketModalOpen(true)}
+        onOpenImportMdModal={() => setIsImportMdModalOpen(true)}
         onOpenAiPromptModal={() => setIsPromptModalOpen(true)}
         onOpenNewCardModal={() => {
           setManualTargetColumnId(board.columns[0]?.id || '');
@@ -461,23 +465,66 @@ export function BoardView({ initialBoard }: BoardViewProps) {
           </div>
         </div>
 
-        {(selectedCategory || selectedEnv || selectedType) && (
-          <button
-            onClick={() => {
-              setSelectedCategory(null);
-              setSelectedEnv(null);
-              setSelectedType(null);
-            }}
-            className="flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 hover:underline shrink-0 font-medium"
-          >
-            <X className="w-3.5 h-3.5" />
-            <span>Limpar filtros</span>
-          </button>
-        )}
+        {/* Lado Direito da Barra de Filtros: Enquadramento e Limpar Filtros */}
+        <div className="flex items-center gap-3 shrink-0">
+          {/* Seletor de Enquadramento de Tela */}
+          <div className="flex items-center gap-1 bg-[#edf5f0] dark:bg-[#081a13] p-1 rounded-xl border border-[#d2e4d8] dark:border-[#153a2d]">
+            <span className="text-[10px] font-bold text-slate-500 uppercase px-1 hidden md:flex items-center gap-1">
+              <LayoutGrid className="w-2.5 h-2.5" /> Enquadramento:
+            </span>
+            <button
+              onClick={() => setViewMode('fit')}
+              title="Ajusta todas as colunas para caber na tela sem rolagem horizontal"
+              className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold transition-all ${
+                viewMode === 'fit'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              Ajustar à Tela
+            </button>
+            <button
+              onClick={() => setViewMode('standard')}
+              title="Largura padrão das colunas (288px)"
+              className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold transition-all ${
+                viewMode === 'standard'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              Padrão
+            </button>
+            <button
+              onClick={() => setViewMode('expanded')}
+              title="Colunas largas para maior espaço interno"
+              className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold transition-all ${
+                viewMode === 'expanded'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              Expandido
+            </button>
+          </div>
+
+          {(selectedCategory || selectedEnv || selectedType) && (
+            <button
+              onClick={() => {
+                setSelectedCategory(null);
+                setSelectedEnv(null);
+                setSelectedType(null);
+              }}
+              className="flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 hover:underline shrink-0 font-medium"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Limpar filtros</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Kanban Board Container */}
-      <main className="flex-1 p-6 overflow-x-auto overflow-y-hidden">
+      {/* Kanban Board Container: Altura 100% alinhada */}
+      <main className="flex-1 p-4 sm:p-5 overflow-x-auto overflow-y-hidden select-none">
         <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
@@ -485,7 +532,11 @@ export function BoardView({ initialBoard }: BoardViewProps) {
           onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
         >
-          <div className="flex items-start gap-5 h-full pb-4">
+          <div
+            className={`flex items-stretch gap-4 h-full pb-2 ${
+              viewMode === 'fit' ? 'w-full' : 'min-w-max'
+            }`}
+          >
             {filteredColumns.map((col) => (
               <ColumnContainer
                 key={col.id}
@@ -497,6 +548,7 @@ export function BoardView({ initialBoard }: BoardViewProps) {
                   setIsPromptModalOpen(true);
                 }}
                 recentlyMovedCardId={recentlyMovedCardId}
+                viewMode={viewMode}
               />
             ))}
           </div>
@@ -530,6 +582,15 @@ export function BoardView({ initialBoard }: BoardViewProps) {
         columns={board.columns}
         onCardCreated={reloadBoard}
         boardId={board.id}
+      />
+
+      <ImportMdModal
+        isOpen={isImportMdModalOpen}
+        onClose={() => setIsImportMdModalOpen(false)}
+        boardId={board.id}
+        boardName={board.name}
+        columns={board.columns}
+        onCardsImported={reloadBoard}
       />
 
       {/* Modal Popup de Confirmação para Excluir Projeto */}
