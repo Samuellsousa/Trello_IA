@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { DashboardView } from '@/components/dashboard/dashboard-view';
 
 export const metadata = {
-  title: 'Dashboard & Métricas — Trello AI',
+  title: 'Dashboard & Métricas — Kanban Open Source',
 };
 
 export default function DashboardPage() {

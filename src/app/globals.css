@@ -116,3 +116,46 @@ body {
 .animate-card-done {
   animation: card-done-pulse 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Ant Design v5 + Tailwind Preflight compatibility (paleta verde esmeralda) */
+button.ant-btn-primary {
+  background-color: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+button.ant-btn-primary:hover:not(:disabled) {
+  background-color: #047857 !important;
+  border-color: #047857 !important;
+  color: #ffffff !important;
+}
+button.ant-btn-primary.ant-btn-dangerous {
+  background-color: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+button.ant-btn-primary.ant-btn-dangerous:hover:not(:disabled) {
+  background-color: #be123c !important;
+  border-color: #be123c !important;
+  color: #ffffff !important;
+}
+.dark button.ant-btn-primary {
+  background-color: #059669;
+  border-color: #10b981;
+  color: #ffffff;
+}
+.dark button.ant-btn-primary:hover:not(:disabled) {
+  background-color: #10b981 !important;
+  border-color: #34d399 !important;
+  color: #ffffff !important;
+}
+.dark button.ant-btn-primary.ant-btn-dangerous {
+  background-color: #e11d48;
+  border-color: #f43f5e;
+  color: #ffffff;
+}
+button.ant-btn-default {
+  background-color: #ffffff;
+}
+.dark button.ant-btn-default {
+  background-color: #0d271e;
+}

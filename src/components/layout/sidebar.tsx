@@ -1,25 +1,31 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { 
-  Kanban, 
-  BarChart3, 
-  FileCode2, 
-  Cpu, 
+import { Select, Tooltip, Tag, type SelectProps } from 'antd';
+import {
+  Kanban,
+  BarChart3,
+  FileCode2,
+  Cpu,
   Layers,
   Compass,
-  Boxes,
+  Building2,
   ArrowLeft,
   FolderKanban,
-  CheckCircle2,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
 } from 'lucide-react';
 import { ThemeToggle } from '../theme/theme-toggle';
 
 interface ProjectOption {
+  id: string;
+  name: string;
+  groupId?: string;
+}
+
+interface GroupOption {
   id: string;
   name: string;
 }
@@ -30,31 +36,32 @@ export function Sidebar() {
   const searchParams = useSearchParams();
 
   const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [groups, setGroups] = useState<GroupOption[]>([]);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
-  // Carregar lista de projetos para navegação rápida
   useEffect(() => {
     let isMounted = true;
-    const fetchProjects = async () => {
+    const fetchData = async () => {
       try {
-        const res = await fetch('/api/boards');
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted) {
-            setProjects(data.map((p: any) => ({ id: p.id, name: p.name })));
-          }
+        const [pRes, gRes] = await Promise.all([fetch('/api/boards'), fetch('/api/groups')]);
+        if (pRes.ok && isMounted) {
+          const pData = await pRes.json();
+          setProjects(pData.map((p: any) => ({ id: p.id, name: p.name, groupId: p.groupId })));
+        }
+        if (gRes.ok && isMounted) {
+          const gData = await gRes.json();
+          setGroups(gData.map((g: any) => ({ id: g.id, name: g.name })));
         }
       } catch (e) {
         // Fallback silencioso
       }
     };
-    fetchProjects();
+    fetchData();
     return () => {
       isMounted = false;
     };
   }, [pathname]);
 
-  // Identificar board ativo a partir da rota atual
   let activeBoardId = 'board-default';
   if (pathname.startsWith('/board/')) {
     activeBoardId = pathname.split('/board/')[1]?.split('/')[0] || 'board-default';
@@ -69,8 +76,40 @@ export function Sidebar() {
   const isDashboardActive = pathname === '/dashboard';
   const isDocsActive = pathname === '/docs';
 
-  const currentProjectName =
-    projects.find((p) => p.id === activeBoardId)?.name || 'Projeto Atual';
+  const currentProject = projects.find((p) => p.id === activeBoardId);
+  const currentProjectName = currentProject?.name || 'Projeto Atual';
+  const currentGroup = groups.find((g) => g.id === currentProject?.groupId);
+
+  // Opções agrupadas por Empresa / Grupo para o Select do Ant Design
+  const groupedProjectOptions = useMemo<SelectProps['options']>(() => {
+    if (groups.length === 0) {
+      return projects.map((p) => ({ label: p.name, value: p.id }));
+    }
+    return groups
+      .map((g) => {
+        const gProjects = projects.filter((p) => p.groupId === g.id);
+        if (gProjects.length === 0) return null;
+        return {
+          label: g.name,
+          options: gProjects.map((p) => ({ label: p.name, value: p.id })),
+        };
+      })
+      .filter((item): item is { label: string; options: Array<{ label: string; value: string }> } =>
+        Boolean(item)
+      );
+  }, [groups, projects]);
+
+  const handleProjectSwitch = (newId: string) => {
+    if (pathname.startsWith('/board/')) {
+      router.push(`/board/${newId}`);
+    } else if (pathname === '/dashboard') {
+      router.push(`/dashboard?boardId=${newId}`);
+    } else if (pathname === '/docs') {
+      router.push(`/docs?boardId=${newId}`);
+    } else {
+      router.push(`/board/${newId}`);
+    }
+  };
 
   return (
     <aside
@@ -81,88 +120,115 @@ export function Sidebar() {
       {/* Brand Header */}
       {isCollapsed ? (
         <div className="p-3 border-b border-[#d5e7dd] dark:border-[#14372b] flex flex-col items-center gap-2.5">
-          <Link
-            href="/"
-            title="Trello AI Flow — Ir para o Hub"
-            className="w-9 h-9 rounded-xl bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white shadow-sm hover:scale-105 transition-transform"
-          >
-            <Compass className="w-5 h-5" />
-          </Link>
-          <button
-            onClick={() => setIsCollapsed(false)}
-            title="Expandir barra lateral"
-            className="p-1.5 rounded-lg text-emerald-800 dark:text-emerald-300 hover:bg-[#dfeee5] dark:hover:bg-[#123025] transition-colors"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+          <Tooltip title="Kanban Open Source — Grupos & Projetos" placement="right">
+            <Link
+              href="/"
+              className="w-9 h-9 rounded-xl bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white shadow-sm hover:scale-105 transition-transform"
+            >
+              <Compass className="w-5 h-5" />
+            </Link>
+          </Tooltip>
+          <Tooltip title="Expandir menu lateral" placement="right">
+            <button
+              onClick={() => setIsCollapsed(false)}
+              className="p-1.5 rounded-lg text-emerald-800 dark:text-emerald-300 hover:bg-[#dfeee5] dark:hover:bg-[#123025] transition-colors"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </Tooltip>
           <ThemeToggle />
         </div>
       ) : (
         <div className="p-4 border-b border-[#d5e7dd] dark:border-[#14372b] flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white font-semibold shadow-sm group-hover:scale-105 transition-transform">
+          <Link href="/" className="flex items-center gap-2.5 group min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white font-semibold shadow-sm group-hover:scale-105 transition-transform shrink-0">
               <Compass className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="font-semibold text-emerald-950 dark:text-emerald-100 tracking-tight text-sm flex items-center gap-1.5">
-                Trello AI{' '}
-                <span className="text-[10px] bg-emerald-600/10 dark:bg-emerald-400/15 text-emerald-800 dark:text-emerald-300 font-medium px-1.5 py-0.2 rounded border border-emerald-600/20 dark:border-emerald-400/25">
-                  Flow
-                </span>
+            <div className="min-w-0">
+              <h1 className="font-bold text-emerald-950 dark:text-emerald-100 tracking-tight text-[13px] flex items-center gap-1.5 truncate">
+                <span className="truncate">Kanban Open Source</span>
               </h1>
-              <p className="text-[11px] text-emerald-800/70 dark:text-emerald-300/60">
-                Kanban & Inteligência
+              <p className="text-[10px] text-emerald-800/70 dark:text-emerald-300/60 flex items-center gap-1">
+                <span>Ant Design • Clean Code</span>
               </p>
             </div>
           </Link>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <ThemeToggle />
-            <button
-              onClick={() => setIsCollapsed(true)}
-              title="Recolher barra lateral"
-              className="p-1 rounded-lg text-emerald-800/70 hover:text-emerald-950 dark:text-emerald-300/70 dark:hover:text-emerald-100 hover:bg-[#dfeee5] dark:hover:bg-[#123025] transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
+            <Tooltip title="Recolher menu">
+              <button
+                onClick={() => setIsCollapsed(true)}
+                className="p-1 rounded-lg text-emerald-800/70 hover:text-emerald-950 dark:text-emerald-300/70 dark:hover:text-emerald-100 hover:bg-[#dfeee5] dark:hover:bg-[#123025] transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </Tooltip>
           </div>
         </div>
       )}
 
       {/* Navigation */}
       <nav className={`space-y-4 flex-1 overflow-y-auto ${isCollapsed ? 'p-2' : 'p-3.5'}`}>
-        {/* Hub Principal */}
+        {/* Hub Principal (Grupos & Empresas) */}
         <div className="space-y-1">
-          <Link
-            href="/"
-            title="Todos os Projetos"
-            className={`flex items-center ${
-              isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
-            } rounded-xl text-xs font-semibold transition-all ${
-              isHubActive
-                ? 'bg-emerald-700 dark:bg-emerald-600 text-white shadow-sm'
-                : 'text-emerald-950 dark:text-emerald-100 hover:bg-[#dfeee5] dark:hover:bg-[#123025]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <Boxes
-                className={`w-4 h-4 ${
-                  isHubActive ? 'text-white' : 'text-emerald-700 dark:text-emerald-400'
-                }`}
-              />
-              {!isCollapsed && <span>Todos os Projetos</span>}
+          <Tooltip title={isCollapsed ? 'Grupos & Projetos' : ''} placement="right">
+            <Link
+              href="/"
+              className={`flex items-center ${
+                isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+              } rounded-xl text-xs font-semibold transition-all ${
+                isHubActive
+                  ? 'bg-emerald-700 dark:bg-emerald-600 text-white shadow-sm'
+                  : 'text-emerald-950 dark:text-emerald-100 hover:bg-[#dfeee5] dark:hover:bg-[#123025]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Building2
+                  className={`w-4 h-4 ${
+                    isHubActive ? 'text-white' : 'text-emerald-700 dark:text-emerald-400'
+                  }`}
+                />
+                {!isCollapsed && <span>Grupos & Projetos</span>}
+              </div>
+              {!isCollapsed && groups.length > 0 && (
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                    isHubActive
+                      ? 'bg-emerald-800 text-white'
+                      : 'bg-emerald-200/70 dark:bg-[#153a2d] text-emerald-800 dark:text-emerald-300'
+                  }`}
+                >
+                  {groups.length}
+                </span>
+              )}
+            </Link>
+          </Tooltip>
+
+          {/* Atalhos Rápidos dos Grupos */}
+          {!isCollapsed && groups.length > 0 && (
+            <div className="pl-2 pt-1 space-y-0.5">
+              {groups.map((g) => {
+                const isGroupActive = isHubActive && searchParams.get('groupId') === g.id;
+                const count = projects.filter((p) => p.groupId === g.id).length;
+                return (
+                  <Link
+                    key={g.id}
+                    href={`/?groupId=${encodeURIComponent(g.id)}`}
+                    className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                      isGroupActive
+                        ? 'bg-emerald-600/15 text-emerald-900 dark:text-emerald-200 font-semibold'
+                        : 'text-emerald-900/75 dark:text-emerald-200/70 hover:bg-[#dfeee5] dark:hover:bg-[#123025]'
+                    }`}
+                  >
+                    <span className="truncate">{g.name}</span>
+                    <span className="text-[10px] text-emerald-800/60 dark:text-emerald-300/60 font-mono">
+                      {count}
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
-            {!isCollapsed && projects.length > 0 && (
-              <span
-                className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                  isHubActive
-                    ? 'bg-emerald-800 text-white'
-                    : 'bg-emerald-200/70 dark:bg-[#153a2d] text-emerald-800 dark:text-emerald-300'
-                }`}
-              >
-                {projects.length}
-              </span>
-            )}
-          </Link>
+          )}
         </div>
 
         {/* Contexto do Projeto Ativo */}
@@ -174,144 +240,134 @@ export function Sidebar() {
               </span>
               {!isHubActive && (
                 <Link
-                  href="/"
+                  href={currentGroup ? `/?groupId=${encodeURIComponent(currentGroup.id)}` : '/'}
                   className="text-[10px] text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-0.5 font-medium"
                 >
                   <ArrowLeft className="w-2.5 h-2.5" />
-                  <span>Trocar</span>
+                  <span>{currentGroup ? currentGroup.name : 'Trocar'}</span>
                 </Link>
               )}
             </div>
           )}
 
-          {/* Card Seletor do Projeto */}
+          {/* Card Seletor do Projeto Agrupado por Empresa */}
           {!isCollapsed ? (
-            <div className="p-2.5 rounded-xl bg-white/80 dark:bg-[#0e271e] border border-[#d5e7dd] dark:border-[#184233] space-y-2 shadow-2xs">
+            <div className="p-2.5 rounded-xl bg-white/85 dark:bg-[#0e271e] border border-[#d5e7dd] dark:border-[#184233] space-y-2 shadow-2xs">
               <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-[#153a2d] text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
                   <FolderKanban className="w-3.5 h-3.5" />
                 </div>
-                <span className="text-xs font-semibold text-emerald-950 dark:text-emerald-100 truncate">
-                  {currentProjectName}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-semibold text-emerald-950 dark:text-emerald-100 truncate block">
+                    {currentProjectName}
+                  </span>
+                  {currentGroup && (
+                    <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 truncate block">
+                      {currentGroup.name}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {projects.length > 1 && (
-                <select
+                <Select
+                  size="small"
                   value={activeBoardId}
-                  onChange={(e) => {
-                    const newId = e.target.value;
-                    if (pathname.startsWith('/board/')) {
-                      router.push(`/board/${newId}`);
-                    } else if (pathname === '/dashboard') {
-                      router.push(`/dashboard?boardId=${newId}`);
-                    } else if (pathname === '/docs') {
-                      router.push(`/docs?boardId=${newId}`);
-                    } else {
-                      router.push(`/board/${newId}`);
-                    }
-                  }}
-                  className="w-full text-[11px] bg-[#edf5f0] dark:bg-[#071812] border border-[#d2e4d8] dark:border-[#163a2d] rounded-lg px-2 py-1 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-600"
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={handleProjectSwitch}
+                  className="w-full text-[11px]"
+                  options={groupedProjectOptions}
+                />
               )}
             </div>
           ) : (
-            <div
-              className="flex justify-center p-2 rounded-xl bg-white/70 dark:bg-[#0e271e] text-emerald-700 dark:text-emerald-300 border border-[#d5e7dd] dark:border-[#184233]"
-              title={`Projeto Ativo: ${currentProjectName}`}
-            >
-              <FolderKanban className="w-4 h-4" />
-            </div>
+            <Tooltip title={`Projeto Ativo: ${currentProjectName}`} placement="right">
+              <div className="flex justify-center p-2 rounded-xl bg-white/70 dark:bg-[#0e271e] text-emerald-700 dark:text-emerald-300 border border-[#d5e7dd] dark:border-[#184233]">
+                <FolderKanban className="w-4 h-4" />
+              </div>
+            </Tooltip>
           )}
 
           {/* Links do Projeto Específico */}
           <div className="space-y-1 pt-1">
-            <Link
-              href={`/board/${activeBoardId}`}
-              title="Quadro Kanban"
-              className={`flex items-center ${
-                isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
-              } rounded-xl text-xs font-medium transition-all ${
-                isKanbanActive
-                  ? 'bg-emerald-700 dark:bg-emerald-600/40 text-white dark:text-emerald-100 shadow-sm font-semibold'
-                  : 'text-emerald-900/80 dark:text-emerald-200/70 hover:bg-[#dfeee5] dark:hover:bg-[#123025]'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Kanban
-                  className={`w-4 h-4 ${
-                    isKanbanActive ? 'text-white' : 'text-emerald-700/80 dark:text-emerald-400/70'
-                  }`}
-                />
-                {!isCollapsed && <span>Quadro Kanban</span>}
-              </div>
-            </Link>
+            <Tooltip title={isCollapsed ? 'Quadro Kanban' : ''} placement="right">
+              <Link
+                href={`/board/${activeBoardId}`}
+                className={`flex items-center ${
+                  isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+                } rounded-xl text-xs font-medium transition-all ${
+                  isKanbanActive
+                    ? 'bg-emerald-700 dark:bg-emerald-600/40 text-white dark:text-emerald-100 shadow-sm font-semibold'
+                    : 'text-emerald-900/80 dark:text-emerald-200/70 hover:bg-[#dfeee5] dark:hover:bg-[#123025]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Kanban
+                    className={`w-4 h-4 ${
+                      isKanbanActive ? 'text-white' : 'text-emerald-700/80 dark:text-emerald-400/70'
+                    }`}
+                  />
+                  {!isCollapsed && <span>Quadro Kanban</span>}
+                </div>
+              </Link>
+            </Tooltip>
 
-            <Link
-              href={`/dashboard?boardId=${activeBoardId}`}
-              title="Dashboard & Métricas"
-              className={`flex items-center ${
-                isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
-              } rounded-xl text-xs font-medium transition-all ${
-                isDashboardActive
-                  ? 'bg-emerald-700 dark:bg-emerald-600/40 text-white dark:text-emerald-100 shadow-sm font-semibold'
-                  : 'text-emerald-900/80 dark:text-emerald-200/70 hover:bg-[#dfeee5] dark:hover:bg-[#123025]'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <BarChart3
-                  className={`w-4 h-4 ${
-                    isDashboardActive ? 'text-white' : 'text-emerald-700/80 dark:text-emerald-400/70'
-                  }`}
-                />
-                {!isCollapsed && <span>Dashboard & Métricas</span>}
-              </div>
-            </Link>
+            <Tooltip title={isCollapsed ? 'Dashboard & Métricas' : ''} placement="right">
+              <Link
+                href={`/dashboard?boardId=${activeBoardId}`}
+                className={`flex items-center ${
+                  isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+                } rounded-xl text-xs font-medium transition-all ${
+                  isDashboardActive
+                    ? 'bg-emerald-700 dark:bg-emerald-600/40 text-white dark:text-emerald-100 shadow-sm font-semibold'
+                    : 'text-emerald-900/80 dark:text-emerald-200/70 hover:bg-[#dfeee5] dark:hover:bg-[#123025]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <BarChart3
+                    className={`w-4 h-4 ${
+                      isDashboardActive
+                        ? 'text-white'
+                        : 'text-emerald-700/80 dark:text-emerald-400/70'
+                    }`}
+                  />
+                  {!isCollapsed && <span>Dashboard & Métricas</span>}
+                </div>
+              </Link>
+            </Tooltip>
 
-            <Link
-              href={`/docs?boardId=${activeBoardId}`}
-              title="Documentos & IA (.md)"
-              className={`flex items-center ${
-                isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
-              } rounded-xl text-xs font-medium transition-all ${
-                isDocsActive
-                  ? 'bg-emerald-700 dark:bg-emerald-600/40 text-white dark:text-emerald-100 shadow-sm font-semibold'
-                  : 'text-emerald-900/80 dark:text-emerald-200/70 hover:bg-[#dfeee5] dark:hover:bg-[#123025]'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <FileCode2
-                  className={`w-4 h-4 ${
-                    isDocsActive ? 'text-white' : 'text-emerald-700/80 dark:text-emerald-400/70'
-                  }`}
-                />
-                {!isCollapsed && <span>Documentos & IA (.md)</span>}
-              </div>
-              {!isCollapsed && (
-                <span
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
-                    isDocsActive
-                      ? 'bg-emerald-800 text-white'
-                      : 'bg-emerald-100/80 dark:bg-[#123025] text-emerald-800 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-700/40'
-                  }`}
-                >
-                  RAG
-                </span>
-              )}
-            </Link>
+            <Tooltip title={isCollapsed ? 'Documentos & IA (.md)' : ''} placement="right">
+              <Link
+                href={`/docs?boardId=${activeBoardId}`}
+                className={`flex items-center ${
+                  isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+                } rounded-xl text-xs font-medium transition-all ${
+                  isDocsActive
+                    ? 'bg-emerald-700 dark:bg-emerald-600/40 text-white dark:text-emerald-100 shadow-sm font-semibold'
+                    : 'text-emerald-900/80 dark:text-emerald-200/70 hover:bg-[#dfeee5] dark:hover:bg-[#123025]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <FileCode2
+                    className={`w-4 h-4 ${
+                      isDocsActive ? 'text-white' : 'text-emerald-700/80 dark:text-emerald-400/70'
+                    }`}
+                  />
+                  {!isCollapsed && <span>Documentos & IA (.md)</span>}
+                </div>
+                {!isCollapsed && (
+                  <Tag color={isDocsActive ? 'success' : 'green'} className="m-0 text-[10px] leading-tight px-1.5">
+                    RAG
+                  </Tag>
+                )}
+              </Link>
+            </Tooltip>
           </div>
         </div>
 
         {/* Assistente Ativo Info */}
         {!isCollapsed && (
           <div className="pt-2">
-            <div className="p-3 rounded-xl bg-white/70 dark:bg-[#0f291f] border border-[#d5e7dd] dark:border-[#1a4435] space-y-1.5 text-xs">
+            <div className="p-3 rounded-xl bg-white/75 dark:bg-[#0f291f] border border-[#d5e7dd] dark:border-[#1a4435] space-y-1.5 text-xs">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 font-semibold text-[11px]">
                   <Cpu className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -328,21 +384,32 @@ export function Sidebar() {
       </nav>
 
       {/* Footer Info */}
-      <div className={`border-t border-[#d5e7dd] dark:border-[#14372b] text-[11px] text-emerald-800/70 dark:text-emerald-300/60 flex items-center ${isCollapsed ? 'justify-center p-3' : 'justify-between p-3.5'}`}>
+      <div
+        className={`border-t border-[#d5e7dd] dark:border-[#14372b] text-[11px] text-emerald-800/75 dark:text-emerald-300/70 flex flex-col gap-1 ${
+          isCollapsed ? 'items-center p-2.5' : 'px-3.5 py-3'
+        }`}
+      >
         {!isCollapsed ? (
           <>
-            <div className="flex items-center gap-2">
-              <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Clean Architecture</span>
+            <div className="flex items-center justify-between w-full">
+              <div className="flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="font-medium">Ant Design + Clean</span>
+              </div>
+              <span className="text-[10px] bg-emerald-200/60 dark:bg-emerald-900/40 text-emerald-900 dark:text-emerald-200 px-1.5 py-0.5 rounded font-mono">
+                OSS v2.1
+              </span>
             </div>
-            <span className="text-[10px] bg-emerald-200/60 dark:bg-emerald-900/40 text-emerald-900 dark:text-emerald-200 px-1.5 py-0.5 rounded font-mono">
-              v2.0
-            </span>
+            <div className="text-[10px] text-emerald-900/65 dark:text-emerald-200/60 pt-0.5">
+              Desenvolvido por <strong className="text-emerald-950 dark:text-emerald-100 font-semibold">Samuel Sousa</strong>
+            </div>
           </>
         ) : (
-          <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400">
-            v2.0
-          </span>
+          <Tooltip title="Desenvolvido por Samuel Sousa — OSS v2.1" placement="right">
+            <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 cursor-default">
+              SS
+            </span>
+          </Tooltip>
         )}
       </div>
     </aside>

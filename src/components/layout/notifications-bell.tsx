@@ -96,7 +96,7 @@ export function NotificationsBell({ cards, onSelectCard }: NotificationsBellProp
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
         setHasPermission(true);
-        new Notification('Trello AI — Notificações Ativadas', {
+        new Notification('Kanban Open Source — Notificações Ativadas', {
           body: 'Você será alertado sobre chamados e prazos de tarefas mesmo em segundo plano.',
           icon: '/favicon.ico',
         });

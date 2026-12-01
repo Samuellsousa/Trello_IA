@@ -4,6 +4,7 @@ import { ProjectTechStack } from './tech-stack.entity';
 
 export interface Board {
   id: string;
+  groupId?: string;
   name: string;
   description: string;
   colorTheme: string;
@@ -17,14 +18,23 @@ export interface BoardAggregate extends Board {
 }
 
 export interface CreateBoardDTO {
+  groupId?: string;
   name: string;
   description?: string;
   colorTheme?: string;
   initialTechs?: string[];
 }
 
+export interface UpdateBoardDTO {
+  groupId?: string;
+  name?: string;
+  description?: string;
+  colorTheme?: string;
+}
+
 export interface ProjectSummary {
   id: string;
+  groupId?: string;
   name: string;
   description: string;
   colorTheme: string;

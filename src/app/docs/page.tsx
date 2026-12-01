@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { DocHubView } from '@/components/docs/doc-hub-view';
 
 export const metadata = {
-  title: 'Documentação & RAG IA — Trello AI',
+  title: 'Documentação & RAG IA — Kanban Open Source',
 };
 
 export default function DocsPage() {

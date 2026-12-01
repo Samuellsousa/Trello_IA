@@ -2,20 +2,23 @@ import fs from 'fs';
 import path from 'path';
 import { IBoardRepository } from '../../core/domain/repositories/i-board-repository';
 import { IDocumentRepository } from '../../core/domain/repositories/i-document-repository';
-import { Board, BoardAggregate, CreateBoardDTO, ProjectSummary } from '../../core/domain/entities/board.entity';
+import { IGroupRepository } from '../../core/domain/repositories/i-group-repository';
+import { Board, BoardAggregate, CreateBoardDTO, UpdateBoardDTO, ProjectSummary } from '../../core/domain/entities/board.entity';
+import { ProjectGroup, CreateGroupDTO, UpdateGroupDTO, GroupSummary } from '../../core/domain/entities/group.entity';
 import { Column } from '../../core/domain/entities/column.entity';
 import { Card, CreateCardDTO } from '../../core/domain/entities/card.entity';
 import { ProjectDocument, CreateDocumentDTO } from '../../core/domain/entities/document.entity';
 import { ProjectTechStack } from '../../core/domain/entities/tech-stack.entity';
 
 interface DbSchema {
+  groups: ProjectGroup[];
   boards: Board[];
   columns: Column[];
   cards: Card[];
   documents: ProjectDocument[];
 }
 
-export class JsonFileStore implements IBoardRepository, IDocumentRepository {
+export class JsonFileStore implements IBoardRepository, IDocumentRepository, IGroupRepository {
   private filePath: string;
   private data: DbSchema;
 
@@ -31,29 +34,45 @@ export class JsonFileStore implements IBoardRepository, IDocumentRepository {
     this.filePath = customPath || path.join(dataDir, 'db.json');
     this.data = this.loadData();
     this.seedDefaultIfEmpty();
+    this.ensureDefaultGroups();
   }
 
   private ensureFreshData(): void {
     try {
       if (fs.existsSync(this.filePath)) {
         const raw = fs.readFileSync(this.filePath, 'utf-8');
-        this.data = JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        this.data = {
+          groups: Array.isArray(parsed.groups) ? parsed.groups : [],
+          boards: Array.isArray(parsed.boards) ? parsed.boards : [],
+          columns: Array.isArray(parsed.columns) ? parsed.columns : [],
+          cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+          documents: Array.isArray(parsed.documents) ? parsed.documents : [],
+        };
       }
     } catch (e) {
       // Mantém memória existente
     }
+    this.ensureDefaultGroups();
   }
 
   private loadData(): DbSchema {
     try {
       if (fs.existsSync(this.filePath)) {
         const raw = fs.readFileSync(this.filePath, 'utf-8');
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        return {
+          groups: Array.isArray(parsed.groups) ? parsed.groups : [],
+          boards: Array.isArray(parsed.boards) ? parsed.boards : [],
+          columns: Array.isArray(parsed.columns) ? parsed.columns : [],
+          cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+          documents: Array.isArray(parsed.documents) ? parsed.documents : [],
+        };
       }
     } catch (e) {
       console.warn('Erro ao carregar banco local, criando novo:', e);
     }
-    return { boards: [], columns: [], cards: [], documents: [] };
+    return { groups: [], boards: [], columns: [], cards: [], documents: [] };
   }
 
   private saveData(): void {
@@ -61,6 +80,62 @@ export class JsonFileStore implements IBoardRepository, IDocumentRepository {
       fs.writeFileSync(this.filePath, JSON.stringify(this.data, null, 2), 'utf-8');
     } catch (e) {
       console.error('Erro ao salvar no banco local:', e);
+    }
+  }
+
+  private ensureDefaultGroups(): void {
+    let changed = false;
+    const now = new Date().toISOString();
+
+    if (!this.data.groups || this.data.groups.length === 0) {
+      this.data.groups = [
+        {
+          id: 'group-empresa-a',
+          name: 'Empresa A',
+          description: 'Projetos, demandas, chamados e entregas corporativas da Empresa A.',
+          colorTheme: 'from-emerald-600 to-teal-700',
+          icon: 'building',
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: 'group-empresa-b',
+          name: 'Empresa B',
+          description: 'Projetos, sistemas e integrações da frente de trabalho Empresa B.',
+          colorTheme: 'from-sky-600 to-indigo-700',
+          icon: 'briefcase',
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: 'group-pessoal',
+          name: 'Projetos Pessoais',
+          description: 'Projetos próprios, estudos, ferramentas internas e experimentos.',
+          colorTheme: 'from-amber-500 to-orange-600',
+          icon: 'user',
+          createdAt: now,
+          updatedAt: now,
+        },
+      ];
+      changed = true;
+    }
+
+    // Vincular projetos legados sem groupId ao grupo padrão 'group-pessoal' (ou primeiro grupo)
+    const fallbackGroupId =
+      this.data.groups.find((g) => g.id === 'group-pessoal')?.id || this.data.groups[0]?.id;
+
+    if (fallbackGroupId) {
+      const validIds = new Set(this.data.groups.map((g) => g.id));
+      for (const board of this.data.boards) {
+        if (!board.groupId || !validIds.has(board.groupId)) {
+          board.groupId = fallbackGroupId;
+          changed = true;
+        }
+      }
+    }
+
+    if (changed) {
+      this.saveData();
     }
   }
 
@@ -207,12 +282,105 @@ export class JsonFileStore implements IBoardRepository, IDocumentRepository {
     ];
 
     this.data = {
+      groups: [],
       boards: [defaultBoard],
       columns: defaultColumns,
       cards: defaultCards,
       documents: defaultDocs,
     };
     this.saveData();
+  }
+
+  // --- IGroupRepository Implementation ---
+
+  async listGroups(): Promise<ProjectGroup[]> {
+    this.ensureFreshData();
+    return this.data.groups;
+  }
+
+  async listGroupsSummary(): Promise<GroupSummary[]> {
+    this.ensureFreshData();
+    return this.data.groups.map((group) => {
+      const groupBoards = this.data.boards.filter((b) => b.groupId === group.id);
+      const boardIds = new Set(groupBoards.map((b) => b.id));
+      const groupCards = this.data.cards.filter((c) => boardIds.has(c.boardId));
+
+      const totalCards = groupCards.length;
+      const completedCards = groupCards.filter((c) => c.status === 'DONE').length;
+      const inProgressCards = groupCards.filter((c) => c.status === 'IN_PROGRESS').length;
+      const completionPercentage = totalCards > 0 ? Math.round((completedCards / totalCards) * 100) : 0;
+      const totalEstimatedHours = groupCards.reduce((acc, c) => acc + (c.estimatedHours || 0), 0);
+      const docsCount = this.data.documents.filter((d) => boardIds.has(d.boardId)).length;
+
+      return {
+        ...group,
+        projectsCount: groupBoards.length,
+        projectNames: groupBoards.map((b) => b.name),
+        totalCards,
+        completedCards,
+        inProgressCards,
+        completionPercentage,
+        totalEstimatedHours,
+        docsCount,
+      };
+    });
+  }
+
+  async createGroup(dto: CreateGroupDTO): Promise<ProjectGroup> {
+    this.ensureFreshData();
+    const now = new Date().toISOString();
+    const newGroup: ProjectGroup = {
+      id: `group-${Date.now()}`,
+      name: dto.name.trim(),
+      description: dto.description?.trim() || '',
+      colorTheme: dto.colorTheme || 'from-emerald-600 to-teal-700',
+      icon: dto.icon || 'building',
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.data.groups.push(newGroup);
+    this.saveData();
+    return newGroup;
+  }
+
+  async updateGroup(groupId: string, dto: UpdateGroupDTO): Promise<ProjectGroup> {
+    this.ensureFreshData();
+    const idx = this.data.groups.findIndex((g) => g.id === groupId);
+    if (idx === -1) throw new Error('Grupo não encontrado.');
+    const updated: ProjectGroup = {
+      ...this.data.groups[idx],
+      ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+      ...(dto.description !== undefined ? { description: dto.description.trim() } : {}),
+      ...(dto.colorTheme !== undefined ? { colorTheme: dto.colorTheme } : {}),
+      ...(dto.icon !== undefined ? { icon: dto.icon } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.groups[idx] = updated;
+    this.saveData();
+    return updated;
+  }
+
+  async deleteGroup(groupId: string): Promise<boolean> {
+    this.ensureFreshData();
+    if (this.data.groups.length <= 1) {
+      throw new Error('É necessário manter pelo menos um grupo ativo.');
+    }
+    const idx = this.data.groups.findIndex((g) => g.id === groupId);
+    if (idx === -1) return false;
+
+    this.data.groups.splice(idx, 1);
+
+    // Reatribuir projetos órfãos para o primeiro grupo restante (proteção contra perda de dados)
+    const fallbackGroupId = this.data.groups[0].id;
+    for (const board of this.data.boards) {
+      if (board.groupId === groupId) {
+        board.groupId = fallbackGroupId;
+        board.updatedAt = new Date().toISOString();
+      }
+    }
+
+    this.saveData();
+    return true;
   }
 
   // --- IBoardRepository Implementation ---
@@ -244,6 +412,7 @@ export class JsonFileStore implements IBoardRepository, IDocumentRepository {
 
       return {
         id: board.id,
+        groupId: board.groupId,
         name: board.name,
         description: board.description,
         colorTheme: board.colorTheme,
@@ -299,8 +468,12 @@ export class JsonFileStore implements IBoardRepository, IDocumentRepository {
       }
     });
 
+    const fallbackGroupId =
+      this.data.groups.find((g) => g.id === 'group-pessoal')?.id || this.data.groups[0]?.id;
+
     const newBoard: Board = {
       id: boardId,
+      groupId: dto.groupId || fallbackGroupId,
       name: dto.name.trim(),
       description: dto.description?.trim() || '',
       colorTheme: dto.colorTheme || 'from-emerald-600 to-teal-800',
@@ -323,6 +496,25 @@ export class JsonFileStore implements IBoardRepository, IDocumentRepository {
 
     this.saveData();
     return newBoard;
+  }
+
+  async updateBoard(boardId: string, dto: UpdateBoardDTO): Promise<Board> {
+    this.ensureFreshData();
+    const idx = this.data.boards.findIndex((b) => b.id === boardId);
+    if (idx === -1) throw new Error('Projeto não encontrado.');
+
+    const updated: Board = {
+      ...this.data.boards[idx],
+      ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+      ...(dto.description !== undefined ? { description: dto.description.trim() } : {}),
+      ...(dto.groupId !== undefined ? { groupId: dto.groupId } : {}),
+      ...(dto.colorTheme !== undefined ? { colorTheme: dto.colorTheme } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.data.boards[idx] = updated;
+    this.saveData();
+    return updated;
   }
 
   async deleteBoard(boardId: string): Promise<boolean> {

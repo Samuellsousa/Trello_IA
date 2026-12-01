@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { Select } from 'antd';
 import { 
   FileCode2, 
   Upload, 
@@ -17,11 +18,14 @@ import {
   FileText
 } from 'lucide-react';
 import { ParsedProjectPlan, ParsedCardItem } from '@/core/domain/services/markdown-to-kanban-parser';
+import { GroupSummary } from '@/core/domain/entities/group.entity';
 
 interface CreateProjectFromMdModalProps {
   isOpen: boolean;
   onClose: () => void;
   onProjectCreated?: (newBoardId: string) => void;
+  groups?: GroupSummary[];
+  defaultGroupId?: string;
 }
 
 const COLOR_THEMES = [
@@ -60,6 +64,8 @@ export function CreateProjectFromMdModal({
   isOpen,
   onClose,
   onProjectCreated,
+  groups = [],
+  defaultGroupId,
 }: CreateProjectFromMdModalProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -67,11 +73,22 @@ export function CreateProjectFromMdModal({
   const [markdownContent, setMarkdownContent] = useState('');
   const [fileName, setFileName] = useState('');
   const [selectedColor, setSelectedColor] = useState(COLOR_THEMES[0].class);
+  const [selectedGroupId, setSelectedGroupId] = useState<string>(
+    defaultGroupId || groups[0]?.id || ''
+  );
   const [isParsing, setIsParsing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [previewPlan, setPreviewPlan] = useState<ParsedProjectPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'upload' | 'preview'>('upload');
+
+  useEffect(() => {
+    if (defaultGroupId) {
+      setSelectedGroupId(defaultGroupId);
+    } else if (!selectedGroupId && groups.length > 0) {
+      setSelectedGroupId(groups[0].id);
+    }
+  }, [defaultGroupId, groups, isOpen]);
 
   if (!isOpen) return null;
 
@@ -148,6 +165,7 @@ export function CreateProjectFromMdModal({
           markdownContent,
           fileName: fileName || 'especificacao.md',
           colorTheme: selectedColor,
+          groupId: selectedGroupId || undefined,
           autoCreate: true,
         }),
       });
@@ -302,6 +320,21 @@ export function CreateProjectFromMdModal({
                   className="w-full text-xs font-mono p-3.5 rounded-xl border border-slate-300 dark:border-[#1a4435] bg-white dark:bg-[#071812] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
                 />
               </div>
+
+              {/* Grupo / Empresa de Destino */}
+              {groups.length > 0 && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                    Grupo / Empresa do Projeto:
+                  </label>
+                  <Select
+                    value={selectedGroupId}
+                    onChange={(val) => setSelectedGroupId(val)}
+                    className="w-full"
+                    options={groups.map((g) => ({ value: g.id, label: g.name }))}
+                  />
+                </div>
+              )}
 
               {/* Tema de Cor do Projeto */}
               <div className="space-y-1.5">

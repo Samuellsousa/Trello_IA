@@ -1,4 +1,4 @@
-import { Board, BoardAggregate, CreateBoardDTO, ProjectSummary } from '../entities/board.entity';
+import { Board, BoardAggregate, CreateBoardDTO, UpdateBoardDTO, ProjectSummary } from '../entities/board.entity';
 import { Card, CreateCardDTO } from '../entities/card.entity';
 import { Column } from '../entities/column.entity';
 import { ProjectTechStack } from '../entities/tech-stack.entity';
@@ -8,6 +8,7 @@ export interface IBoardRepository {
   listBoards(): Promise<Board[]>;
   listProjectsSummary(): Promise<ProjectSummary[]>;
   createBoard(dto: CreateBoardDTO): Promise<Board>;
+  updateBoard(boardId: string, dto: UpdateBoardDTO): Promise<Board>;
   deleteBoard(boardId: string): Promise<boolean>;
   createCard(dto: CreateCardDTO): Promise<Card>;
   updateCard(cardId: string, partial: Partial<Card>): Promise<Card>;

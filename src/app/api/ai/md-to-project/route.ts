@@ -15,7 +15,8 @@ export async function POST(request: Request) {
       markdownContent, 
       fileName = 'especificacao.md', 
       autoCreate = false,
-      colorTheme = 'from-emerald-600 to-teal-800' 
+      colorTheme = 'from-emerald-600 to-teal-800',
+      groupId,
     } = body;
 
     if (!markdownContent || typeof markdownContent !== 'string' || !markdownContent.trim()) {
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
 
     // 2. Criar novo Projeto/Quadro
     const board = await createBoardUseCase.execute({
+      groupId,
       name: plan.projectName,
       description: plan.projectDescription,
       colorTheme,

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { listBoardsSummaryUseCase, createBoardUseCase, deleteBoardUseCase } from '@/infrastructure/container';
+import { listBoardsSummaryUseCase, createBoardUseCase, deleteBoardUseCase, store } from '@/infrastructure/container';
 
 export async function GET() {
   try {
@@ -14,6 +14,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const dto = {
+      groupId: body.groupId,
       name: body.name,
       description: body.description,
       colorTheme: body.colorTheme,
@@ -23,6 +24,20 @@ export async function POST(request: Request) {
     return NextResponse.json(board, { status: 201 });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Erro ao criar projeto' }, { status: 400 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    const { boardId, groupId, name, description, colorTheme } = body;
+    if (!boardId) {
+      return NextResponse.json({ error: 'boardId é obrigatório' }, { status: 400 });
+    }
+    const updated = await store.updateBoard(boardId, { groupId, name, description, colorTheme });
+    return NextResponse.json(updated);
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message || 'Erro ao atualizar projeto' }, { status: 400 });
   }
 }
 
